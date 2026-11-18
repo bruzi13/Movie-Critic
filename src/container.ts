@@ -12,6 +12,9 @@ import { AuthModule } from './modules/auth/AuthModule';
 import { AuthService } from './modules/auth/AuthService';
 import { HealthModule } from './modules/health/HealthModule';
 import { MongoUserRepository } from './modules/users/MongoUserRepository';
+import { UserController } from './modules/users/UserController';
+import { UserService } from './modules/users/UserService';
+import { UsersModule } from './modules/users/UsersModule';
 
 export class Container {
   readonly database: MongoDatabase;
@@ -33,6 +36,7 @@ export class Container {
           authenticator,
           config.get('AUTH_RATE_LIMIT'),
         ),
+        new UsersModule(new UserController(new UserService(users)), authenticator),
       ],
       new ErrorHandler(logger),
     );
