@@ -8,7 +8,7 @@ describe('Config', () => {
 
     expect(config.get('NODE_ENV')).toBe('development');
     expect(config.get('PORT')).toBe(3000);
-    expect(config.get('JWT_EXPIRES_IN')).toBe('1h');
+    expect(config.get('JWT_TTL_SECONDS')).toBe(3600);
     expect(config.get('BCRYPT_ROUNDS')).toBe(12);
   });
 
