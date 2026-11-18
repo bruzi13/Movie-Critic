@@ -10,6 +10,7 @@ describe('Config', () => {
     expect(config.get('PORT')).toBe(3000);
     expect(config.get('JWT_TTL_SECONDS')).toBe(3600);
     expect(config.get('BCRYPT_ROUNDS')).toBe(12);
+    expect(config.get('AUTH_RATE_LIMIT')).toBe(20);
   });
 
   it('coerces numeric values', () => {
