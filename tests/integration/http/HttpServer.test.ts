@@ -8,6 +8,9 @@ import { InMemoryMongo } from '../../support/InMemoryMongo';
 describe('HttpServer', () => {
   const mongo = new InMemoryMongo();
 
+  beforeAll(() => mongo.start());
+  afterAll(() => mongo.stop());
+
   it('connects the database, serves requests and shuts down cleanly', async () => {
     const logger = { info: jest.fn(), error: jest.fn() };
     const database = new MongoDatabase(mongo.uri);

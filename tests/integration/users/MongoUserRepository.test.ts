@@ -13,12 +13,16 @@ describe('MongoUserRepository', () => {
   let users: MongoUserRepository;
 
   beforeAll(async () => {
+    await mongo.start();
     database = new MongoDatabase(mongo.uri);
     users = new MongoUserRepository(database.connection);
     await database.connect();
   });
 
-  afterAll(() => database.disconnect());
+  afterAll(async () => {
+    await database.disconnect();
+    await mongo.stop();
+  });
 
   beforeEach(() => mongo.clear(database.connection));
 
