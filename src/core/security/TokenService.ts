@@ -30,7 +30,8 @@ export class JwtTokenService implements TokenService {
 
   private decodeSubject(token: string): string | undefined {
     try {
-      return (jwt.verify(token, this.secret, { algorithms: [JwtTokenService.algorithm] }) as jwt.JwtPayload).sub;
+      const payload = jwt.verify(token, this.secret, { algorithms: [JwtTokenService.algorithm] });
+      return typeof payload === 'string' ? undefined : payload.sub;
     } catch {
       return undefined;
     }
