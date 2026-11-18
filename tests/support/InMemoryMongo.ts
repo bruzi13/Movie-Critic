@@ -1,4 +1,5 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import type { Connection } from 'mongoose';
 
 export class InMemoryMongo {
   private replSet?: MongoMemoryReplSet;
@@ -15,5 +16,9 @@ export class InMemoryMongo {
   get uri(): string {
     if (!this.replSet) throw new Error('InMemoryMongo is not running');
     return this.replSet.getUri();
+  }
+
+  async clear(connection: Connection): Promise<void> {
+    await Promise.all(Object.values(connection.collections).map((collection) => collection.deleteMany({})));
   }
 }
