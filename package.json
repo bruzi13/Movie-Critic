@@ -9,6 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev:db": "tsx scripts/LocalMongo.ts",
     "dev": "tsx watch --env-file=.env src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file=.env dist/server.js",
