@@ -79,6 +79,8 @@ src/
 │   └── openapi.ts            # יצירת מסמך OpenAPI מתוך סכמות zod
 └── scripts/
     └── seed.ts               # יצירת admin ראשוני ונתוני דוגמה
+scripts/
+└── LocalMongo.ts             # MongoDB מקומי לפיתוח (npm run dev:db)
 tests/
 ├── unit/                     # services מול Fake repositories בזיכרון
 ├── integration/              # repositories מול mongodb-memory-server
@@ -160,7 +162,7 @@ tests/
 
 ## 6. כללים עסקיים
 
-1. **מחיקת סרט** מוחקת גם את כל הביקורות שלו, בתוך transaction, כך שלא נשארות ביקורות יתומות. לכן MongoDB רץ כ-replica set: ב-Atlas, ובבדיקות עם `MongoMemoryReplSet`.
+1. **מחיקת סרט** מוחקת גם את כל הביקורות שלו, בתוך transaction, כך שלא נשארות ביקורות יתומות. לכן MongoDB רץ כ-replica set: בפיתוח דרך `npm run dev:db`, ובבדיקות עם `MongoMemoryReplSet`.
 2. **חישוב הדירוג:** אחרי כל יצירה, עריכה או מחיקה של ביקורת, `RatingService.recalculate(movieId)` מריץ aggregation ושומר ב-Movie את `averageRating` (מעוגל לספרה אחת אחרי הנקודה) ואת `reviewCount`. בחרנו לחשב מחדש במקום לעדכן בהפרש (increment), כי זה תמיד מדויק וקל לבדיקה.
 3. **סרט ללא ביקורות** מחזיר `averageRating: null`, ולא 0.
 4. **מחיקת משתמש (admin):** הביקורות שלו נמחקות והדירוגים של הסרטים הרלוונטיים מחושבים מחדש. הסרטים שהוסיף נשארים, ו-`createdBy` הופך ל-`null`.
@@ -340,8 +342,8 @@ export class ReviewService {
 
 - **כלי פיתוח:** ESLint (typescript-eslint במצב strict) ו-Prettier. מריצים `lint`, `typecheck` ו-`test` לפני כל commit.
 - **Git:** ראו סעיף 12.1.
-- **מסד נתונים לפיתוח:** MongoDB Atlas. ה-URI נשמר ב-`.env`.
-- **סקריפטים:** `dev`, `build`, `start`, `test`, `test:unit`, `test:int`, `test:api`, `seed`, `lint`, `format`, `typecheck`.
+- **מסד נתונים לפיתוח:** MongoDB מקומי, בלי התקנה. `npm run dev:db` מרים replica set על פורט 27018 ושומר את הנתונים ב-`.data/mongo` (לא נכנס ל-git). בהרצה הראשונה יורד קובץ ה-MongoDB. לכל מפתח יש מסד משלו, ואפשר לעבור ל-Atlas על ידי שינוי `MONGO_URI` ב-`.env`.
+- **סקריפטים:** `dev:db`, `dev`, `build`, `start`, `test`, `test:unit`, `test:int`, `test:api`, `seed`, `lint`, `format`, `typecheck`.
 
 ### 12.1 מדיניות Git (מחייבת)
 
