@@ -13,6 +13,10 @@ import { AuthController } from './modules/auth/AuthController';
 import { AuthModule } from './modules/auth/AuthModule';
 import { AuthService } from './modules/auth/AuthService';
 import { HealthModule } from './modules/health/HealthModule';
+import { MongoMovieRepository } from './modules/movies/MongoMovieRepository';
+import { MovieController } from './modules/movies/MovieController';
+import { MovieService } from './modules/movies/MovieService';
+import { MoviesModule } from './modules/movies/MoviesModule';
 import { MongoUserRepository } from './modules/users/MongoUserRepository';
 import { UserController } from './modules/users/UserController';
 import { UserService } from './modules/users/UserService';
@@ -26,6 +30,7 @@ export class Container {
   constructor(config: Config, logger: Logger = console) {
     this.database = new MongoDatabase(config.get('MONGO_URI'));
     const users = new MongoUserRepository(this.database.connection);
+    const movies = new MongoMovieRepository(this.database.connection);
     const tokens = new JwtTokenService(config.get('JWT_SECRET'), config.get('JWT_TTL_SECONDS'));
     const hasher = new BcryptPasswordHasher(config.get('BCRYPT_ROUNDS'));
     const authenticator = new Authenticator(tokens, users);
@@ -38,6 +43,7 @@ export class Container {
         config.get('AUTH_RATE_LIMIT'),
       ),
       new UsersModule(new UserController(new UserService(users)), authenticator),
+      new MoviesModule(new MovieController(new MovieService(movies)), authenticator),
     ];
 
     this.app = new App(
