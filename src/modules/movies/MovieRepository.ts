@@ -10,7 +10,11 @@ export interface MovieRatingWriter {
   updateRating(id: string, rating: MovieRating): Promise<void>;
 }
 
-export interface MovieRepository extends MovieReader, MovieRatingWriter {
+export interface MovieCreatorCleaner {
+  clearCreator(userId: string): Promise<void>;
+}
+
+export interface MovieRepository extends MovieReader, MovieRatingWriter, MovieCreatorCleaner {
   create(movie: NewMovie): Promise<Movie>;
   findById(id: string): Promise<Movie | null>;
   search(query: MovieSearch): Promise<Page<Movie>>;

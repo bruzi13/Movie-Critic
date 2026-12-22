@@ -49,6 +49,10 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
     await this.model.updateOne({ _id: id }, rating);
   }
 
+  async clearCreator(userId: string): Promise<void> {
+    await this.model.updateMany({ createdBy: userId }, { createdBy: null });
+  }
+
   async search(query: MovieSearch): Promise<Page<Movie>> {
     const { page, limit, sort, order = defaultSortOrder[sort] } = query;
     const filter = this.filterOf(query);

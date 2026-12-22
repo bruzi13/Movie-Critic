@@ -6,7 +6,11 @@ export interface MovieReviewRemover {
   deleteByMovie(movieId: string): Promise<void>;
 }
 
-export interface ReviewRepository extends MovieReviewRemover {
+export interface AuthorReviewRemover {
+  deleteByAuthor(authorId: string): Promise<readonly string[]>;
+}
+
+export interface ReviewRepository extends MovieReviewRemover, AuthorReviewRemover {
   create(review: NewReview): Promise<Review>;
   findById(id: string): Promise<Review | null>;
   listByMovie(movieId: string, query: ReviewListQuery): Promise<Page<Review>>;

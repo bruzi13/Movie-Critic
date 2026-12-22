@@ -62,6 +62,12 @@ export class InMemoryReviewRepository implements ReviewRepository, RatingStatsSo
     return Promise.resolve();
   }
 
+  deleteByAuthor(authorId: string): Promise<readonly string[]> {
+    const authored = [...this.records.values()].filter((review) => review.authorId === authorId);
+    authored.forEach(({ id }) => this.records.delete(id));
+    return Promise.resolve(authored.map(({ movieId }) => movieId));
+  }
+
   ratingStats(movieId: string): Promise<RatingStats> {
     const ratings = [...this.records.values()].filter((review) => review.movieId === movieId);
     return Promise.resolve({
