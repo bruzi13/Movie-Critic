@@ -71,6 +71,15 @@ export class PayloadTooLargeError extends AppError {
   }
 }
 
+export class TooManyRequestsError extends AppError {
+  readonly statusCode = 429;
+  readonly code = 'TOO_MANY_REQUESTS';
+
+  constructor() {
+    super('Too many requests, please try again later');
+  }
+}
+
 export class InternalError extends AppError {
   readonly statusCode = 500;
   readonly code = 'INTERNAL_ERROR';

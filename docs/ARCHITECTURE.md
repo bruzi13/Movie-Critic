@@ -40,7 +40,7 @@ Mongoose Models → MongoDB
 
 **כללים:**
 
-1. כל שכבה מכירה רק את השכבה שמתחתיה, ורק דרך interface (למשל `IMovieRepository`, לא `MongoMovieRepository`).
+1. כל שכבה מכירה רק את השכבה שמתחתיה, ורק דרך interface (למשל `MovieRepository`, לא `MongoMovieRepository`).
 2. החיבור בין המימושים קורה במקום אחד בלבד: `container.ts` (Composition Root).
 3. Mongoose לא יוצא משכבת ה-Repository. השירותים עובדים עם ישויות domain ו-DTOs.
 
@@ -55,21 +55,25 @@ src/
 ├── container.ts              # Composition Root: יצירה וחיבור של כל התלויות
 ├── config/
 │   └── Config.ts             # טעינת env ובדיקת תקינות עם zod (fail fast)
+├── types/
+│   └── express.d.ts          # הרחבת Request בשדה user
 ├── core/
-│   ├── errors/               # AppError + NotFoundError, ValidationError, ConflictError,
-│   │                         #   UnauthorizedError, ForbiddenError
-│   ├── middlewares/          # errorHandler, validate(schema), authenticate, authorize(roles)
-│   ├── http/                 # BaseController, asyncHandler, Paginated<T>
+│   ├── database/             # MongoDatabase (חיבור + syncIndexes), MongoRepository (תרגום duplicate key)
+│   ├── errors/               # AppError וכל תתי-המחלקות
+│   ├── http/                 # BaseController, RouteModule, HttpServer
+│   ├── logging/              # Logger (interface)
+│   ├── middlewares/          # ErrorHandler, RequestValidator, Authenticator
+│   ├── pagination/           # paginationSchema, Pagination, Page<T>
 │   ├── policies/             # OwnershipPolicy
-│   └── security/             # IPasswordHasher + BcryptHasher, ITokenService + JwtTokenService
+│   ├── security/             # PasswordHasher + BcryptPasswordHasher, TokenService + JwtTokenService
+│   └── validation/           # objectIdSchema, idParamsSchema
 ├── modules/
-│   ├── auth/                 # auth.routes, AuthController, AuthService, auth.schemas
-│   ├── users/                # user.model, IUserRepository, MongoUserRepository,
-│   │                         #   UserService, UserController, user.routes, user.schemas, user.mapper
-│   ├── movies/               # movie.model, IMovieRepository, MongoMovieRepository,
-│   │                         #   MovieService, MovieController, movie.routes, movie.schemas, movie.mapper
-│   ├── reviews/              # review.model, IReviewRepository, MongoReviewRepository,
-│   │                         #   ReviewService, ReviewController, review.routes, review.schemas, review.mapper
+│   ├── health/               # HealthModule
+│   ├── auth/                 # AuthModule, AuthController, AuthService, auth.schemas
+│   ├── users/                # User, UserRepository, user.model, MongoUserRepository,
+│   │                         #   UserService, UserController, UsersModule, user.schemas
+│   ├── movies/               # אותו מבנה כמו users
+│   ├── reviews/              # אותו מבנה כמו users
 │   └── ratings/              # RatingService: חישוב ממוצע ומספר ביקורות
 ├── docs/
 │   └── openapi.ts            # יצירת מסמך OpenAPI מתוך סכמות zod
@@ -78,7 +82,8 @@ src/
 tests/
 ├── unit/                     # services מול Fake repositories בזיכרון
 ├── integration/              # repositories מול mongodb-memory-server
-└── api/                      # supertest מקצה לקצה
+├── api/                      # supertest מקצה לקצה
+└── support/                  # InMemoryMongo, TestApp, fakes/
 ```
 
 ---
@@ -147,7 +152,7 @@ tests/
 
 **מימוש:**
 
-- **Authentication:** `authenticate` מאמת JWT מה-header `Authorization: Bearer <token>` ומצמיד ל-request את `{ id, role }`.
+- **Authentication:** `authenticate` מאמת JWT מה-header `Authorization: Bearer <token>`, טוען את המשתמש מה-DB ומצמיד אותו ל-`req.user`. ב-payload יש רק `sub`, כך שמשתמש שנמחק או ששונה לו ה-role מושפע מיד.
 - **Role:** `authorize('admin')` ברמת ה-route. כך מוגנים כל נתיבי הכתיבה של סרטים וכל נתיבי ניהול המשתמשים.
 - **בעלות (ביקורות בלבד):** נבדקת בשכבת ה-Service באמצעות `OwnershipPolicy`: הבעלים או admin. זה כלל עסקי שדורש לטעון את המסמך, ולכן הוא לא שייך ל-route.
 
@@ -155,7 +160,7 @@ tests/
 
 ## 6. כללים עסקיים
 
-1. **מחיקת סרט** מוחקת גם את כל הביקורות שלו, בתוך transaction, כך שלא נשארות ביקורות יתומות. לכן MongoDB רץ כ-replica set עם node יחיד: ב-docker-compose, ובבדיקות עם `MongoMemoryReplSet`.
+1. **מחיקת סרט** מוחקת גם את כל הביקורות שלו, בתוך transaction, כך שלא נשארות ביקורות יתומות. לכן MongoDB רץ כ-replica set: ב-Atlas, ובבדיקות עם `MongoMemoryReplSet`.
 2. **חישוב הדירוג:** אחרי כל יצירה, עריכה או מחיקה של ביקורת, `RatingService.recalculate(movieId)` מריץ aggregation ושומר ב-Movie את `averageRating` (מעוגל לספרה אחת אחרי הנקודה) ואת `reviewCount`. בחרנו לחשב מחדש במקום לעדכן בהפרש (increment), כי זה תמיד מדויק וקל לבדיקה.
 3. **סרט ללא ביקורות** מחזיר `averageRating: null`, ולא 0.
 4. **מחיקת משתמש (admin):** הביקורות שלו נמחקות והדירוגים של הסרטים הרלוונטיים מחושבים מחדש. הסרטים שהוסיף נשארים, ו-`createdBy` הופך ל-`null`.
@@ -165,6 +170,8 @@ tests/
 8. **משתמש רגיל לא יכול לשנות לעצמו role.**
 9. **דירוג ללא טקסט:** `rating` הוא חובה ו-`text` אופציונלי. טקסט שאחרי trim נשאר ריק נשמר כאילו לא נשלח.
 10. **ממוצע:** כל ציון הוא מספר שלם, והממוצע מוצג עם ספרה אחת אחרי הנקודה. לדוגמה, הציונים 7, 8, 8 נותנים ממוצע 7.7.
+11. **admin לא יכול לשנות לעצמו role ולא למחוק את עצמו**, כך שהמערכת לא תישאר בלי admin.
+12. **שם משתמש ואימייל ייחודיים בלי תלות באותיות גדולות או קטנות.** אימייל נשמר ב-lowercase, ושם המשתמש נשמר כפי שנכתב.
 
 ---
 
@@ -255,32 +262,38 @@ tests/
 
 ## 8. ולידציה, שגיאות ותיעוד
 
-- **ולידציה:** סכמות zod מגדירות את `body`, `params` ו-`query` של כל endpoint. ה-middleware `validate(schema)` בודק אותן לפני ה-controller ומחזיר 400 עם פירוט.
+- **ולידציה:** סכמות zod מגדירות את `body`, `params` ו-`query` של כל endpoint. ה-middleware `RequestValidator` בודק אותן לפני ה-controller, מחליף אותן בערכים המפוענחים (כולל trim, ברירות מחדל והסרת שדות לא מוכרים), ומחזיר 400 עם פירוט של כל השדות השגויים.
 - **Swagger:** הספרייה `@asteasolutions/zod-to-openapi` מייצרת את מסמך OpenAPI מאותן סכמות, כך שהתיעוד תמיד מסונכרן עם הקוד.
 - **היררכיית שגיאות:**
   ```
   AppError (abstract: statusCode, code)
-  ├── ValidationError    400
-  ├── UnauthorizedError  401
-  ├── ForbiddenError     403
-  ├── NotFoundError      404
-  └── ConflictError      409
+  ├── BadRequestError       400  (JSON שבור)
+  ├── ValidationError       400
+  ├── UnauthorizedError     401
+  ├── ForbiddenError        403
+  ├── NotFoundError         404
+  ├── ConflictError         409
+  ├── PayloadTooLargeError  413
+  ├── TooManyRequestsError  429
+  └── InternalError         500
   ```
-- **errorHandler גלובלי:** ממפה `AppError` לסטטוס ולפורמט האחיד. שגיאות Mongo מתורגמות לשגיאות domain: duplicate key (11000) הופך ל-`ConflictError`, ו-`CastError` הופך ל-`ValidationError`. שגיאה לא צפויה מחזירה 500 בלי stack trace בסביבת production.
-- **Mappers:** ממירים מסמך DB ל-DTO, כך ש-`passwordHash` ו-`__v` לא דולפים החוצה.
+- **ErrorHandler גלובלי:** ממפה `AppError` לסטטוס ולפורמט האחיד. שגיאה לא צפויה נרשמת בלוג ומוחזרת כ-500 גנרי, כך שהודעות פנימיות לא מגיעות ללקוח.
+- **תרגום שגיאות Mongo:** נעשה ב-Repository, דרך מחלקת הבסיס `MongoRepository`: duplicate key (11000) הופך ל-`ConflictError` עם הודעה לפי השדה. כך Mongoose לא דולף לשכבת `core`. מזהים לא תקינים נחסמים מראש בוולידציה של ה-params (`idParamsSchema`).
+- **מיפוי לישויות domain:** כל Repository ממיר מסמך DB לישות domain במתודה פרטית, כך ש-`passwordHash`, `_id` ו-`__v` לא דולפים החוצה.
 
 ---
 
 ## 9. אבטחה
 
-- סיסמאות: `bcrypt` עם 12 rounds.
-- JWT חתום עם `JWT_SECRET` ותפוגה לפי `JWT_EXPIRES_IN`.
+- סיסמאות: `bcryptjs` עם 12 rounds. סיסמה של 8–72 בתים, עם אות אחת וספרה אחת לפחות.
+- הגנה מפני גילוי משתמשים: ב-login עם אימייל שלא קיים עדיין מתבצעת השוואת hash, כדי שזמן התגובה יהיה זהה.
+- JWT מסוג HS256, חתום עם `JWT_SECRET`, ותפוגה לפי `JWT_TTL_SECONDS`.
 - `helmet` ו-`cors`.
-- `express-rate-limit` על נתיבי `/auth`.
+- `express-rate-limit` על נתיבי `/auth`: עד `AUTH_RATE_LIMIT` בקשות ב-15 דקות לכל IP.
 - מגבלת גודל על ה-body: `express.json({ limit: '100kb' })`.
 - `.env` לא נכנס ל-git. במקומו יש `.env.example`.
 
-**משתני סביבה:** `NODE_ENV`, `PORT`, `MONGO_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `BCRYPT_ROUNDS`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+**משתני סביבה:** `NODE_ENV`, `PORT`, `MONGO_URI`, `JWT_SECRET`, `JWT_TTL_SECONDS`, `BCRYPT_ROUNDS`, `AUTH_RATE_LIMIT`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 
 ---
 
@@ -291,17 +304,17 @@ tests/
 | **S**: Single Responsibility | Controller מטפל ב-HTTP בלבד, Service בלוגיקה, Repository בנתונים. `RatingService` אחראי רק על חישוב דירוג, ו-`JwtTokenService` רק על טוקנים |
 | **O**: Open/Closed           | סוג שגיאה חדש הוא מחלקה שיורשת מ-`AppError`, בלי שינוי ב-`errorHandler`. אפשר להחליף אלגוריתם hash בלי לגעת ב-`AuthService`                 |
 | **L**: Liskov Substitution   | `MongoMovieRepository` ו-`InMemoryMovieRepository` (לבדיקות) מקיימים את אותו חוזה, והשירות לא מבחין ביניהם                                  |
-| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`IMovieReader` (`exists`) וב-`IMovieRatingWriter` (`updateRating`), ולא בכל `IMovieRepository`                    |
-| **D**: Dependency Inversion  | השירותים תלויים ב-`IUserRepository`, `IPasswordHasher` ו-`ITokenService`. ה-`container.ts` מזריק את המימושים                                |
+| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`MovieReader` (`exists`) וב-`MovieRatingWriter` (`updateRating`), ולא בכל `MovieRepository`                       |
+| **D**: Dependency Inversion  | השירותים תלויים ב-`UserRepository`, `PasswordHasher` ו-`TokenService`. ה-`container.ts` מזריק את המימושים                                   |
 
 **דוגמה לחתימה:**
 
 ```ts
 export class ReviewService {
   constructor(
-    private readonly reviews: IReviewRepository,
-    private readonly movies: IMovieReader,
-    private readonly ratings: IRatingCalculator,
+    private readonly reviews: ReviewRepository,
+    private readonly movies: MovieReader,
+    private readonly ratings: RatingCalculator,
     private readonly ownership: OwnershipPolicy,
   ) {}
 }
@@ -318,6 +331,7 @@ export class ReviewService {
 | **API**         | supertest                       | כל endpoint: סטטוסים, ולידציה, 401/403/404/409, פורמט תגובה                        |
 
 - **מחזור העבודה:** 🔴 בדיקה שנכשלת, 🟢 מימוש מינימלי שמעביר אותה, 🔵 refactor.
+- **תשתית בדיקות (`tests/support`):** `InMemoryMongo` מרים replica set בזיכרון. `TestApp` בונה את ה-`Container` האמיתי מול Mongo בזיכרון, מנקה את המסד לפני כל בדיקה, ומספק את `signUp(username, role)`. ב-`fakes/` יש מימושים בזיכרון של ה-interfaces לבדיקות unit.
 - **הרצה:** Jest רץ עם `--experimental-vm-modules`, כי הדרייבר של MongoDB טוען את `os` ב-dynamic `import()`. בלי הדגל ה-handshake מול השרת נכשל.
 
 ---
@@ -325,9 +339,8 @@ export class ReviewService {
 ## 12. כלים ותהליך עבודה
 
 - **כלי פיתוח:** ESLint (typescript-eslint במצב strict) ו-Prettier. מריצים `lint`, `typecheck` ו-`test` לפני כל commit.
-- **CI:** GitHub Actions מריץ lint, build ו-test על כל push ו-PR.
 - **Git:** ראו סעיף 12.1.
-- **הרצה מקומית:** `docker-compose.yml` מרים את MongoDB כ-replica set.
+- **מסד נתונים לפיתוח:** MongoDB Atlas. ה-URI נשמר ב-`.env`.
 - **סקריפטים:** `dev`, `build`, `start`, `test`, `test:unit`, `test:int`, `test:api`, `seed`, `lint`, `format`, `typecheck`.
 
 ### 12.1 מדיניות Git (מחייבת)
@@ -345,7 +358,7 @@ export class ReviewService {
 | `test/`     | הוספת בדיקות בלבד            | `test/review-service-edge-cases`    |
 | `refactor/` | שינוי מבנה בלי שינוי התנהגות | `refactor/extract-ownership-policy` |
 | `docs/`     | תיעוד                        | `docs/architecture`                 |
-| `chore/`    | תשתית, כלים, CI, תלויות      | `chore/project-skeleton`            |
+| `chore/`    | תשתית, כלים, תלויות          | `chore/project-skeleton`            |
 
 - כל branch עוסק בנושא אחד. אם צץ נושא נוסף, פותחים לו branch נפרד.
 
@@ -358,7 +371,7 @@ export class ReviewService {
 ```
 
 - **types:** `feat`, `fix`, `test`, `refactor`, `docs`, `chore`, `ci`, `build`, `style`, `perf`
-- **scopes:** `auth`, `users`, `movies`, `reviews`, `ratings`, `core`, `config`, `docs`, `ci`
+- **scopes:** `auth`, `users`, `movies`, `reviews`, `ratings`, `core`, `config`, `docs`, `deps`
 - **subject:** באנגלית, בגוף ציווי (imperative), באות קטנה, בלי נקודה בסוף, עד 72 תווים. לדוגמה: `feat(movies): add text search endpoint`
 - **commit אטומי:** שינוי לוגי אחד, שמתקמפל ועובר בדיקות. לא מערבבים refactor עם feature.
 - **TDD ב-commits:** כותבים קודם את הבדיקה, אבל עושים לה commit יחד עם המימוש שמעביר אותה. כך כל commit ירוק.
@@ -368,7 +381,7 @@ export class ReviewService {
 
 - PR קטן וממוקד. הכותרת בפורמט Conventional Commit.
 - התיאור כולל: מה השתנה, למה, איך לבדוק, ו-checklist (בדיקות נוספו, Swagger עודכן, lint עובר).
-- ה-merge מותנה ב-CI ירוק וב-approve אחד לפחות מבן הזוג השני.
+- ה-merge מותנה ב-`typecheck`, `lint` ו-`test` עוברים, וב-approve אחד לפחות מבן הזוג השני.
 - **אסטרטגיית merge:** Squash and merge, כך שכל PR הופך ל-commit נקי אחד ב-`main` עם כותרת ה-PR.
 - לפני merge מעדכנים את ה-branch מול `main` (rebase) ופותרים קונפליקטים מקומית.
 
@@ -378,7 +391,7 @@ export class ReviewService {
 
 ### סדר מימוש
 
-1. שלד: tsconfig, ESLint, Jest, Config, App, errorHandler, CI
+1. שלד: tsconfig, ESLint, Jest, Config, App, ErrorHandler
 2. Auth ו-Users (כולל שירותי security)
 3. Movies: CRUD, אחר כך חיפוש, סינון, מיון ו-pagination
 4. Reviews ו-RatingService

@@ -8,6 +8,7 @@ export class MongoDatabase implements HealthIndicator {
 
   async connect(): Promise<void> {
     await this.connection.openUri(this.uri);
+    await this.connection.syncIndexes();
   }
 
   async disconnect(): Promise<void> {

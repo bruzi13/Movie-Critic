@@ -5,8 +5,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   MONGO_URI: z.string().regex(/^mongodb(\+srv)?:\/\//, 'Must be a mongodb connection string'),
   JWT_SECRET: z.string().min(32),
-  JWT_EXPIRES_IN: z.string().default('1h'),
+  JWT_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
+  AUTH_RATE_LIMIT: z.coerce.number().int().positive().default(20),
 });
 
 export type Env = z.infer<typeof envSchema>;

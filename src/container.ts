@@ -3,15 +3,43 @@ import type { Config } from './config/Config';
 import { MongoDatabase } from './core/database/MongoDatabase';
 import { HttpServer } from './core/http/HttpServer';
 import type { Logger } from './core/logging/Logger';
+import { Authenticator } from './core/middlewares/Authenticator';
 import { ErrorHandler } from './core/middlewares/ErrorHandler';
+import { BcryptPasswordHasher } from './core/security/PasswordHasher';
+import { JwtTokenService } from './core/security/TokenService';
+import { AuthController } from './modules/auth/AuthController';
+import { AuthModule } from './modules/auth/AuthModule';
+import { AuthService } from './modules/auth/AuthService';
 import { HealthModule } from './modules/health/HealthModule';
+import { MongoUserRepository } from './modules/users/MongoUserRepository';
+import { UserController } from './modules/users/UserController';
+import { UserService } from './modules/users/UserService';
+import { UsersModule } from './modules/users/UsersModule';
 
 export class Container {
+  readonly database: MongoDatabase;
+  readonly app: App;
   readonly server: HttpServer;
 
   constructor(config: Config, logger: Logger = console) {
-    const database = new MongoDatabase(config.get('MONGO_URI'));
-    const app = new App([new HealthModule(database)], new ErrorHandler(logger));
-    this.server = new HttpServer(app, database, config.get('PORT'), logger);
+    this.database = new MongoDatabase(config.get('MONGO_URI'));
+    const users = new MongoUserRepository(this.database.connection);
+    const tokens = new JwtTokenService(config.get('JWT_SECRET'), config.get('JWT_TTL_SECONDS'));
+    const hasher = new BcryptPasswordHasher(config.get('BCRYPT_ROUNDS'));
+    const authenticator = new Authenticator(tokens, users);
+
+    this.app = new App(
+      [
+        new HealthModule(this.database),
+        new AuthModule(
+          new AuthController(new AuthService(users, hasher, tokens)),
+          authenticator,
+          config.get('AUTH_RATE_LIMIT'),
+        ),
+        new UsersModule(new UserController(new UserService(users)), authenticator),
+      ],
+      new ErrorHandler(logger),
+    );
+    this.server = new HttpServer(this.app, this.database, config.get('PORT'), logger);
   }
 }
