@@ -1,7 +1,6 @@
 import { type InferSchemaType, Schema, type Types } from 'mongoose';
+import { caseInsensitive } from '../../core/database/collations';
 import { userRoles } from './User';
-
-const caseInsensitive = { locale: 'en', strength: 2 };
 
 export const userSchema = new Schema(
   {
