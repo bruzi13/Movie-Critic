@@ -355,8 +355,16 @@ export class ReviewService {
 
 **Branches**
 
-- `main` מוגן: תמיד במצב שעובר build ובדיקות. אין push ישיר ואין force push. כל שינוי נכנס דרך PR בלבד.
-- כל עבודה מתבצעת ב-branch קצר מועד שנפתח מ-`main` העדכני, ונמחק אחרי ה-merge.
+- `main`: גרסאות משוחררות בלבד (ההגשה). מתעדכן רק ב-PR מ-`development`.
+- `development`: ענף האינטגרציה. כל עבודה נכנסת אליו דרך PR.
+- שני הענפים תמיד במצב שעובר build ובדיקות, ואין אליהם push ישיר.
+- `main` מוגן ב-GitHub: merge רק דרך PR, בלי force push ובלי מחיקה.
+- כל עבודה מתבצעת ב-branch קצר מועד שנפתח מ-`development` העדכני, ונמחק אחרי ה-merge.
+
+```
+feature/* ─PR─▶ development ─PR (release)─▶ main + tag
+```
+
 - **מוסכמת שמות:** `<type>/<short-kebab-description>`
 
 | type        | שימוש                        | דוגמה                               |
@@ -389,13 +397,14 @@ export class ReviewService {
 
 - PR קטן וממוקד. הכותרת בפורמט Conventional Commit.
 - התיאור כולל: מה השתנה, למה, איך לבדוק, ו-checklist (בדיקות נוספו, Swagger עודכן, lint עובר).
-- ה-merge מותנה ב-`typecheck`, `lint` ו-`test` עוברים, וב-approve אחד לפחות מבן הזוג השני.
-- **אסטרטגיית merge:** Squash and merge, כך שכל PR הופך ל-commit נקי אחד ב-`main` עם כותרת ה-PR.
-- לפני merge מעדכנים את ה-branch מול `main` (rebase) ופותרים קונפליקטים מקומית.
+- ה-merge מותנה ב-`typecheck`, `lint` ו-`test` עוברים. בשלב זה האישור הוא ידני: בעל הריפו בודק וממזג את ה-PR.
+- PR של עבודה מכוון ל-`development`. PR ל-`main` נפתח רק מ-`development`, בשחרור גרסה.
+- **אסטרטגיית merge:** ל-`development` ב-Squash and merge, כך שכל PR הופך ל-commit נקי אחד עם כותרת ה-PR. מ-`development` ל-`main` ב-merge commit רגיל, כדי ששני הענפים יישארו עם אותה היסטוריה.
+- לפני merge מעדכנים את ה-branch מול `development` (rebase) ופותרים קונפליקטים מקומית.
 
 **Releases**
 
-- tag לפי SemVer על גרסת ההגשה: `v1.0.0`.
+- tag לפי SemVer על ה-merge ל-`main` של גרסת ההגשה: `v1.0.0`.
 
 ### סדר מימוש
 
