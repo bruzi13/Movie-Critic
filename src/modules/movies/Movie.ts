@@ -51,4 +51,9 @@ export interface Movie {
   readonly updatedAt: Date;
 }
 
+export interface MovieRating {
+  readonly averageRating: number | null;
+  readonly reviewCount: number;
+}
+
 export type NewMovie = MovieInput & { readonly createdBy: string };

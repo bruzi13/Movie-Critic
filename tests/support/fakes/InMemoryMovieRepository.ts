@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import type { Page } from '../../../src/core/pagination/Pagination';
-import type { Movie, NewMovie } from '../../../src/modules/movies/Movie';
+import type { Movie, MovieRating, NewMovie } from '../../../src/modules/movies/Movie';
 import type { MovieChanges, MovieSearch } from '../../../src/modules/movies/movie.schemas';
 import type { MovieRepository } from '../../../src/modules/movies/MovieRepository';
 
@@ -24,6 +24,16 @@ export class InMemoryMovieRepository implements MovieRepository {
     };
     this.records.set(created.id, created);
     return Promise.resolve(created);
+  }
+
+  exists(id: string): Promise<boolean> {
+    return Promise.resolve(this.records.has(id));
+  }
+
+  updateRating(id: string, rating: MovieRating): Promise<void> {
+    const movie = this.records.get(id);
+    if (movie) this.records.set(id, { ...movie, ...rating });
+    return Promise.resolve();
   }
 
   findById(id: string): Promise<Movie | null> {

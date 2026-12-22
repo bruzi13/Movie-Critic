@@ -2,7 +2,7 @@ import type { Connection, Model, QueryFilter } from 'mongoose';
 import { caseInsensitive } from '../../core/database/collations';
 import { MongoRepository } from '../../core/database/MongoRepository';
 import type { Page } from '../../core/pagination/Pagination';
-import { defaultSortOrder, type Movie, type MovieSortField, type NewMovie } from './Movie';
+import { defaultSortOrder, type Movie, type MovieRating, type MovieSortField, type NewMovie } from './Movie';
 import { type MovieRecord, movieSchema } from './movie.model';
 import type { MovieChanges, MovieSearch } from './movie.schemas';
 import type { MovieRepository } from './MovieRepository';
@@ -39,6 +39,14 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
   async findById(id: string): Promise<Movie | null> {
     const record = await this.model.findById(id).lean<MovieRecord>();
     return record && this.toMovie(record);
+  }
+
+  async exists(id: string): Promise<boolean> {
+    return (await this.model.exists({ _id: id })) !== null;
+  }
+
+  async updateRating(id: string, rating: MovieRating): Promise<void> {
+    await this.model.updateOne({ _id: id }, rating);
   }
 
   async search(query: MovieSearch): Promise<Page<Movie>> {

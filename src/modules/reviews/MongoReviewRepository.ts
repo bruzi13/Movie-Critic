@@ -1,12 +1,13 @@
-import type { Connection, Model, QueryFilter, SortOrder } from 'mongoose';
+import { type Connection, type Model, type QueryFilter, type SortOrder, Types } from 'mongoose';
 import { MongoRepository } from '../../core/database/MongoRepository';
 import type { Page, Pagination } from '../../core/pagination/Pagination';
+import type { RatingStats, RatingStatsSource } from '../ratings/RatingService';
 import type { NewReview, Review, ReviewSortField } from './Review';
 import { type AuthoredReviewRecord, type ReviewRecord, reviewSchema } from './review.model';
 import type { ReviewChanges, ReviewListQuery } from './review.schemas';
 import type { ReviewRepository } from './ReviewRepository';
 
-export class MongoReviewRepository extends MongoRepository implements ReviewRepository {
+export class MongoReviewRepository extends MongoRepository implements ReviewRepository, RatingStatsSource {
   private static readonly duplicateMessages = { movie: 'You have already reviewed this movie' };
 
   private static readonly deletedAuthor = 'deleted user';
@@ -57,6 +58,15 @@ export class MongoReviewRepository extends MongoRepository implements ReviewRepo
   async delete(id: string): Promise<boolean> {
     const { deletedCount } = await this.model.deleteOne({ _id: id });
     return deletedCount === 1;
+  }
+
+  async ratingStats(movieId: string): Promise<RatingStats> {
+    const [stats] = await this.model.aggregate<RatingStats>([
+      { $match: { movie: new Types.ObjectId(movieId) } },
+      { $group: { _id: null, total: { $sum: '$rating' }, count: { $sum: 1 } } },
+      { $project: { _id: 0, total: 1, count: 1 } },
+    ]);
+    return stats ?? { total: 0, count: 0 };
   }
 
   private async list(

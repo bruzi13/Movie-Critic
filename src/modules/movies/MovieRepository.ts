@@ -1,8 +1,16 @@
 import type { Page } from '../../core/pagination/Pagination';
-import type { Movie, NewMovie } from './Movie';
+import type { Movie, MovieRating, NewMovie } from './Movie';
 import type { MovieChanges, MovieSearch } from './movie.schemas';
 
-export interface MovieRepository {
+export interface MovieReader {
+  exists(id: string): Promise<boolean>;
+}
+
+export interface MovieRatingWriter {
+  updateRating(id: string, rating: MovieRating): Promise<void>;
+}
+
+export interface MovieRepository extends MovieReader, MovieRatingWriter {
   create(movie: NewMovie): Promise<Movie>;
   findById(id: string): Promise<Movie | null>;
   search(query: MovieSearch): Promise<Page<Movie>>;

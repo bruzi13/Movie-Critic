@@ -98,6 +98,15 @@ describe('MongoReviewRepository', () => {
     await expect(reviews.delete(created.id)).resolves.toBe(false);
   });
 
+  it('sums and counts the ratings of a movie', async () => {
+    await review(neo, matrix, 7);
+    await review(trinity, matrix, 8);
+    await review(neo, inception, 2);
+
+    await expect(reviews.ratingStats(matrix)).resolves.toEqual({ total: 15, count: 2 });
+    await expect(reviews.ratingStats(unknownId)).resolves.toEqual({ total: 0, count: 0 });
+  });
+
   describe('listing', () => {
     beforeEach(async () => {
       await review(neo, matrix, 6);
