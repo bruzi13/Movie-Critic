@@ -23,7 +23,7 @@ export class MovieService {
   }
 
   create(actor: User, input: MovieInput): Promise<Movie> {
-    return this.movies.create({ ...input, createdBy: actor.id });
+    return this.movies.create({ ...input, creatorId: actor.id });
   }
 
   async update(id: string, changes: MovieChanges): Promise<Movie> {

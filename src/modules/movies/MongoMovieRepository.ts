@@ -3,7 +3,7 @@ import { caseInsensitive } from '../../core/database/collations';
 import { MongoRepository } from '../../core/database/MongoRepository';
 import type { Page } from '../../core/pagination/Pagination';
 import { defaultSortOrder, type Movie, type MovieRating, type MovieSortField, type NewMovie } from './Movie';
-import { type MovieRecord, movieSchema } from './movie.model';
+import { type CreditedMovieRecord, type MovieRecord, movieSchema } from './movie.model';
 import type { MovieChanges, MovieSearch } from './movie.schemas';
 import type { MovieRepository } from './MovieRepository';
 
@@ -28,16 +28,21 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
     this.model = connection.model<MovieRecord>('Movie', movieSchema);
   }
 
-  async create(movie: NewMovie): Promise<Movie> {
-    const created = await this.guardDuplicates(
-      this.model.create(movie),
+  async create({ creatorId, ...movie }: NewMovie): Promise<Movie> {
+    const { _id } = await this.guardDuplicates(
+      this.model.create({ ...movie, createdBy: creatorId }),
       MongoMovieRepository.duplicateMessages,
     );
-    return this.toMovie(created.toObject());
+    const created = await this.findById(_id.toString());
+    if (!created) throw new Error('Created movie was not found');
+    return created;
   }
 
   async findById(id: string): Promise<Movie | null> {
-    const record = await this.model.findById(id).lean<MovieRecord>();
+    const record = await this.model
+      .findById(id)
+      .populate('createdBy', 'username')
+      .lean<CreditedMovieRecord>();
     return record && this.toMovie(record);
   }
 
@@ -63,7 +68,8 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
         .sort({ [MongoMovieRepository.sortPaths[sort]]: order, _id: order })
         .skip((page - 1) * limit)
         .limit(limit)
-        .lean<MovieRecord[]>(),
+        .populate('createdBy', 'username')
+        .lean<CreditedMovieRecord[]>(),
       this.model.countDocuments(filter),
     ]);
     return { items: records.map((record) => this.toMovie(record)), total };
@@ -73,7 +79,8 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
     const record = await this.guardDuplicates(
       this.model
         .findByIdAndUpdate(id, changes, { returnDocument: 'after', runValidators: true })
-        .lean<MovieRecord>(),
+        .populate('createdBy', 'username')
+        .lean<CreditedMovieRecord>(),
       MongoMovieRepository.duplicateMessages,
     );
     return record && this.toMovie(record);
@@ -100,7 +107,7 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
     return new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   }
 
-  private toMovie(record: MovieRecord): Movie {
+  private toMovie(record: CreditedMovieRecord): Movie {
     return {
       id: record._id.toString(),
       title: record.title,
@@ -109,7 +116,7 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
       director: record.director,
       cast: record.cast,
       description: record.description,
-      createdBy: record.createdBy?.toString() ?? null,
+      createdBy: record.createdBy?.username ?? null,
       averageRating: record.averageRating ?? null,
       reviewCount: record.reviewCount,
       createdAt: record.createdAt,

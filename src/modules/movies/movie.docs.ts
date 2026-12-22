@@ -21,7 +21,10 @@ const movieResponseSchema = z
     director: z.string(),
     cast: z.array(z.string()),
     description: z.string(),
-    createdBy: z.string().nullable(),
+    createdBy: z
+      .string()
+      .nullable()
+      .meta({ description: 'Username of the admin who added the movie, null once deleted' }),
     averageRating: z
       .number()
       .nullable()

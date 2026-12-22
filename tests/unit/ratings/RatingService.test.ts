@@ -1,12 +1,15 @@
 import { RatingService } from '../../../src/modules/ratings/RatingService';
 import { InMemoryMovieRepository } from '../../support/fakes/InMemoryMovieRepository';
+import { InMemoryUserRepository } from '../../support/fakes/InMemoryUserRepository';
 
 describe('RatingService', () => {
   let movies: InMemoryMovieRepository;
   let movieId: string;
 
   beforeEach(async () => {
-    movies = new InMemoryMovieRepository();
+    const users = new InMemoryUserRepository();
+    const { id: creatorId } = await users.seed('morpheus', 'admin');
+    movies = new InMemoryMovieRepository(users);
     ({ id: movieId } = await movies.create({
       title: 'The Matrix',
       releaseYear: 1999,
@@ -14,7 +17,7 @@ describe('RatingService', () => {
       director: 'Lana Wachowski',
       cast: [],
       description: '',
-      createdBy: 'morpheus',
+      creatorId,
     }));
   });
 

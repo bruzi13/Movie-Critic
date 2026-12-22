@@ -22,7 +22,7 @@ describe('UserService', () => {
 
   beforeEach(async () => {
     users = new InMemoryUserRepository();
-    movies = new InMemoryMovieRepository();
+    movies = new InMemoryMovieRepository(users);
     reviews = new InMemoryReviewRepository(users);
     transactions = new FakeTransactionRunner();
     service = new UserService(users, movies, reviews, new RatingService(reviews, movies), transactions);
@@ -84,7 +84,7 @@ describe('UserService', () => {
         director: 'Lana Wachowski',
         cast: [],
         description: '',
-        createdBy: neo.id,
+        creatorId: neo.id,
       });
       await reviews.create({ movieId: matrix.id, authorId: neo.id, rating: 2, text: null });
       await reviews.create({ movieId: matrix.id, authorId: trinity.id, rating: 9, text: null });
