@@ -56,4 +56,4 @@ export interface MovieRating {
   readonly reviewCount: number;
 }
 
-export type NewMovie = MovieInput & { readonly createdBy: string };
+export type NewMovie = MovieInput & { readonly creatorId: string };

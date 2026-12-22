@@ -44,13 +44,14 @@ describe('Movies API', () => {
           cast: [],
           description: '',
           id: expect.any(String),
-          createdBy: admin.user.id,
+          createdBy: 'morpheus',
           averageRating: null,
           reviewCount: 0,
           createdAt: expect.any(String),
           updatedAt: expect.any(String),
         },
       });
+      expect(JSON.stringify(response.body)).not.toContain(admin.user.id);
     });
 
     it('rejects invalid fields with details', async () => {

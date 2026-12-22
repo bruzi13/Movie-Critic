@@ -3,27 +3,33 @@ import type { Page } from '../../../src/core/pagination/Pagination';
 import type { Movie, MovieRating, NewMovie } from '../../../src/modules/movies/Movie';
 import type { MovieChanges, MovieSearch } from '../../../src/modules/movies/movie.schemas';
 import type { MovieRepository } from '../../../src/modules/movies/MovieRepository';
+import type { UserReader } from '../../../src/modules/users/UserRepository';
 
 export class InMemoryMovieRepository implements MovieRepository {
   private readonly records = new Map<string, Movie>();
+  private readonly creators = new Map<string, string>();
+
+  constructor(private readonly users: UserReader) {}
 
   readonly search = jest.fn(({ page, limit }: MovieSearch): Promise<Page<Movie>> => {
     const movies = [...this.records.values()];
     return Promise.resolve({ items: movies.slice((page - 1) * limit, page * limit), total: movies.length });
   });
 
-  create(movie: NewMovie): Promise<Movie> {
+  async create({ creatorId, ...movie }: NewMovie): Promise<Movie> {
     const now = new Date();
     const created: Movie = {
       ...movie,
       id: new Types.ObjectId().toString(),
+      createdBy: (await this.users.findById(creatorId))?.username ?? null,
       averageRating: null,
       reviewCount: 0,
       createdAt: now,
       updatedAt: now,
     };
     this.records.set(created.id, created);
-    return Promise.resolve(created);
+    this.creators.set(created.id, creatorId);
+    return created;
   }
 
   exists(id: string): Promise<boolean> {
@@ -38,7 +44,7 @@ export class InMemoryMovieRepository implements MovieRepository {
 
   clearCreator(userId: string): Promise<void> {
     for (const movie of this.records.values()) {
-      if (movie.createdBy === userId) this.records.set(movie.id, { ...movie, createdBy: null });
+      if (this.creators.get(movie.id) === userId) this.records.set(movie.id, { ...movie, createdBy: null });
     }
     return Promise.resolve();
   }

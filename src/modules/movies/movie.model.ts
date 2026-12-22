@@ -29,3 +29,7 @@ movieSchema.index({ releaseYear: -1 });
 movieSchema.index({ averageRating: -1 });
 
 export type MovieRecord = InferSchemaType<typeof movieSchema> & { _id: Types.ObjectId };
+
+export type CreditedMovieRecord = Omit<MovieRecord, 'createdBy'> & {
+  createdBy: { username: string } | null;
+};

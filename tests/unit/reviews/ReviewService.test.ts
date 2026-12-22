@@ -26,7 +26,7 @@ describe('ReviewService', () => {
   beforeEach(async () => {
     const users = new InMemoryUserRepository();
     const reviews = new InMemoryReviewRepository(users);
-    movies = new InMemoryMovieRepository();
+    movies = new InMemoryMovieRepository(users);
     transactions = new FakeTransactionRunner();
     service = new ReviewService(
       reviews,
@@ -46,7 +46,7 @@ describe('ReviewService', () => {
       director: 'Lana Wachowski',
       cast: [],
       description: '',
-      createdBy: admin.id,
+      creatorId: admin.id,
     });
   });
 

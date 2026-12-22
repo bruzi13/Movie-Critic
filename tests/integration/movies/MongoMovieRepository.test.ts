@@ -4,10 +4,12 @@ import { ConflictError } from '../../../src/core/errors/AppError';
 import type { Movie, NewMovie } from '../../../src/modules/movies/Movie';
 import { movieSearchSchema } from '../../../src/modules/movies/movie.schemas';
 import { MongoMovieRepository } from '../../../src/modules/movies/MongoMovieRepository';
+import { MongoUserRepository } from '../../../src/modules/users/MongoUserRepository';
 import { InMemoryMongo } from '../../support/InMemoryMongo';
 
-const createdBy = new Types.ObjectId().toString();
 const unknownId = new Types.ObjectId().toString();
+
+let creatorId: string;
 
 const movie = (overrides: Partial<NewMovie> = {}): NewMovie => ({
   title: 'The Matrix',
@@ -16,7 +18,7 @@ const movie = (overrides: Partial<NewMovie> = {}): NewMovie => ({
   director: 'Lana Wachowski',
   cast: ['Keanu Reeves', 'Carrie-Anne Moss'],
   description: 'A hacker learns the truth about reality.',
-  createdBy,
+  creatorId,
   ...overrides,
 });
 
@@ -24,11 +26,13 @@ describe('MongoMovieRepository', () => {
   const mongo = new InMemoryMongo();
   let database: MongoDatabase;
   let movies: MongoMovieRepository;
+  let users: MongoUserRepository;
 
   beforeAll(async () => {
     await mongo.start();
     database = new MongoDatabase(mongo.uri);
     movies = new MongoMovieRepository(database.connection);
+    users = new MongoUserRepository(database.connection);
     await database.connect();
   });
 
@@ -37,7 +41,13 @@ describe('MongoMovieRepository', () => {
     await mongo.stop();
   });
 
-  beforeEach(() => mongo.clear(database.connection));
+  beforeEach(async () => {
+    await mongo.clear(database.connection);
+    creatorId = await addUser('morpheus');
+  });
+
+  const addUser = async (username: string) =>
+    (await users.create({ username, email: `${username}@matrix.io`, passwordHash: 'hash' })).id;
 
   const rate = (id: string, averageRating: number) =>
     database.connection
@@ -50,10 +60,16 @@ describe('MongoMovieRepository', () => {
   };
 
   it('creates a movie with no rating and no reviews', async () => {
-    const created = await movies.create(movie());
+    const { title, releaseYear, genres, director, cast, description } = movie();
 
-    expect(created).toEqual({
-      ...movie(),
+    await expect(movies.create(movie())).resolves.toEqual({
+      title,
+      releaseYear,
+      genres,
+      director,
+      cast,
+      description,
+      createdBy: 'morpheus',
       id: expect.any(String),
       averageRating: null,
       reviewCount: 0,
@@ -126,12 +142,12 @@ describe('MongoMovieRepository', () => {
 
   it('clears the creator only from their own movies', async () => {
     const matrix = await movies.create(movie());
-    const inception = await movies.create(movie({ title: 'Inception', createdBy: unknownId }));
+    const inception = await movies.create(movie({ title: 'Inception', creatorId: await addUser('trinity') }));
 
-    await movies.clearCreator(createdBy);
+    await movies.clearCreator(creatorId);
 
     await expect(movies.findById(matrix.id)).resolves.toMatchObject({ createdBy: null });
-    await expect(movies.findById(inception.id)).resolves.toMatchObject({ createdBy: unknownId });
+    await expect(movies.findById(inception.id)).resolves.toMatchObject({ createdBy: 'trinity' });
   });
 
   it('deletes a movie once', async () => {

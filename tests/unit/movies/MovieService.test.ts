@@ -10,13 +10,6 @@ import { InMemoryReviewRepository } from '../../support/fakes/InMemoryReviewRepo
 import { InMemoryUserRepository } from '../../support/fakes/InMemoryUserRepository';
 
 const unknownId = new Types.ObjectId().toString();
-const admin: User = {
-  id: new Types.ObjectId().toString(),
-  username: 'morpheus',
-  email: 'morpheus@matrix.io',
-  role: 'admin',
-  createdAt: new Date(),
-};
 const input = createMovieSchema.parse({
   title: 'The Matrix',
   releaseYear: 1999,
@@ -29,18 +22,21 @@ describe('MovieService', () => {
   let reviews: InMemoryReviewRepository;
   let transactions: FakeTransactionRunner;
   let service: MovieService;
+  let admin: User;
 
-  beforeEach(() => {
-    movies = new InMemoryMovieRepository();
-    reviews = new InMemoryReviewRepository(new InMemoryUserRepository());
+  beforeEach(async () => {
+    const users = new InMemoryUserRepository();
+    admin = await users.seed('morpheus', 'admin');
+    movies = new InMemoryMovieRepository(users);
+    reviews = new InMemoryReviewRepository(users);
     transactions = new FakeTransactionRunner();
     service = new MovieService(movies, reviews, transactions);
   });
 
-  it('records the admin who created a movie', async () => {
+  it('credits the admin who created a movie by name', async () => {
     const created = await service.create(admin, input);
 
-    expect(created).toMatchObject({ ...input, createdBy: admin.id, averageRating: null, reviewCount: 0 });
+    expect(created).toMatchObject({ ...input, createdBy: 'morpheus', averageRating: null, reviewCount: 0 });
   });
 
   it('passes the search query to the repository', async () => {
