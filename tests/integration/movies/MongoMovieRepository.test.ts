@@ -1,0 +1,191 @@
+import { Types } from 'mongoose';
+import { MongoDatabase } from '../../../src/core/database/MongoDatabase';
+import { ConflictError } from '../../../src/core/errors/AppError';
+import type { Movie, NewMovie } from '../../../src/modules/movies/Movie';
+import { movieSearchSchema } from '../../../src/modules/movies/movie.schemas';
+import { MongoMovieRepository } from '../../../src/modules/movies/MongoMovieRepository';
+import { InMemoryMongo } from '../../support/InMemoryMongo';
+
+const createdBy = new Types.ObjectId().toString();
+const unknownId = new Types.ObjectId().toString();
+
+const movie = (overrides: Partial<NewMovie> = {}): NewMovie => ({
+  title: 'The Matrix',
+  releaseYear: 1999,
+  genres: ['SciFi', 'Action'],
+  director: 'Lana Wachowski',
+  cast: ['Keanu Reeves', 'Carrie-Anne Moss'],
+  description: 'A hacker learns the truth about reality.',
+  createdBy,
+  ...overrides,
+});
+
+describe('MongoMovieRepository', () => {
+  const mongo = new InMemoryMongo();
+  let database: MongoDatabase;
+  let movies: MongoMovieRepository;
+
+  beforeAll(async () => {
+    await mongo.start();
+    database = new MongoDatabase(mongo.uri);
+    movies = new MongoMovieRepository(database.connection);
+    await database.connect();
+  });
+
+  afterAll(async () => {
+    await database.disconnect();
+    await mongo.stop();
+  });
+
+  beforeEach(() => mongo.clear(database.connection));
+
+  const rate = (id: string, averageRating: number) =>
+    database.connection
+      .collection('movies')
+      .updateOne({ _id: new Types.ObjectId(id) }, { $set: { averageRating, reviewCount: 1 } });
+
+  const search = async (query: Record<string, unknown> = {}) => {
+    const { items, total } = await movies.search(movieSearchSchema.parse(query));
+    return { titles: items.map(({ title }) => title), total };
+  };
+
+  it('creates a movie with no rating and no reviews', async () => {
+    const created = await movies.create(movie());
+
+    expect(created).toEqual({
+      ...movie(),
+      id: expect.any(String),
+      averageRating: null,
+      reviewCount: 0,
+      createdAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    });
+  });
+
+  it('rejects the same title and release year regardless of case', async () => {
+    await movies.create(movie());
+
+    await expect(movies.create(movie({ title: 'the matrix' }))).rejects.toThrow(
+      new ConflictError('A movie with this title and release year already exists'),
+    );
+  });
+
+  it('allows the same title in a different year', async () => {
+    await movies.create(movie());
+
+    await expect(movies.create(movie({ releaseYear: 2021 }))).resolves.toMatchObject({ releaseYear: 2021 });
+  });
+
+  it('finds a movie by id', async () => {
+    const created = await movies.create(movie());
+
+    await expect(movies.findById(created.id)).resolves.toEqual(created);
+    await expect(movies.findById(unknownId)).resolves.toBeNull();
+  });
+
+  describe('update', () => {
+    let matrix: Movie;
+
+    beforeEach(async () => {
+      matrix = await movies.create(movie());
+    });
+
+    it('changes only the given fields', async () => {
+      const updated = await movies.update(matrix.id, { director: 'The Wachowskis' });
+
+      expect(updated).toEqual({ ...matrix, director: 'The Wachowskis', updatedAt: expect.any(Date) });
+    });
+
+    it('rejects a change that duplicates another movie', async () => {
+      const reloaded = await movies.create(movie({ title: 'The Matrix Reloaded', releaseYear: 2003 }));
+
+      await expect(movies.update(reloaded.id, { title: 'The Matrix', releaseYear: 1999 })).rejects.toThrow(
+        ConflictError,
+      );
+    });
+
+    it('returns null for an unknown movie', async () => {
+      await expect(movies.update(unknownId, { title: 'Ghost' })).resolves.toBeNull();
+    });
+  });
+
+  it('deletes a movie once', async () => {
+    const created = await movies.create(movie());
+
+    await expect(movies.delete(created.id)).resolves.toBe(true);
+    await expect(movies.delete(created.id)).resolves.toBe(false);
+  });
+
+  describe('search', () => {
+    beforeEach(async () => {
+      const matrix = await movies.create(movie());
+      const inception = await movies.create(
+        movie({
+          title: 'Inception',
+          releaseYear: 2010,
+          genres: ['SciFi', 'Thriller'],
+          director: 'Christopher Nolan',
+          cast: ['Leonardo DiCaprio'],
+          description: 'A thief steals secrets through dreams (and plants one).',
+        }),
+      );
+      await movies.create(
+        movie({
+          title: 'amélie',
+          releaseYear: 2001,
+          genres: ['Comedy', 'Romance'],
+          director: 'Jean-Pierre Jeunet',
+          cast: ['Audrey Tautou'],
+          description: 'A shy waitress changes lives in Paris.',
+        }),
+      );
+      await rate(matrix.id, 8.7);
+      await rate(inception.id, 9.1);
+    });
+
+    it('returns the newest movies first by default', async () => {
+      await expect(search()).resolves.toEqual({ titles: ['amélie', 'Inception', 'The Matrix'], total: 3 });
+    });
+
+    it.each([
+      ['title', 'MATR', ['The Matrix']],
+      ['director', 'nolan', ['Inception']],
+      ['cast', 'tautou', ['amélie']],
+      ['description', 'waitress', ['amélie']],
+    ])('finds partial, case-insensitive matches in the %s', async (_field, text, titles) => {
+      await expect(search({ search: text })).resolves.toEqual({ titles, total: titles.length });
+    });
+
+    it('treats search text literally', async () => {
+      await expect(search({ search: '(and' })).resolves.toEqual({ titles: ['Inception'], total: 1 });
+      await expect(search({ search: '.*' })).resolves.toEqual({ titles: [], total: 0 });
+    });
+
+    it.each([
+      [{ genre: 'SciFi' }, ['Inception', 'The Matrix']],
+      [{ year: '2001' }, ['amélie']],
+      [{ director: 'wachowski' }, ['The Matrix']],
+      [{ minRating: '9' }, ['Inception']],
+      [{ genre: 'SciFi', search: 'dream' }, ['Inception']],
+    ])('filters by %j', async (query, titles) => {
+      await expect(search(query)).resolves.toEqual({ titles, total: titles.length });
+    });
+
+    it.each([
+      [{ sort: 'rating' }, ['Inception', 'The Matrix', 'amélie']],
+      [{ sort: 'year' }, ['Inception', 'amélie', 'The Matrix']],
+      [{ sort: 'year', order: 'asc' }, ['The Matrix', 'amélie', 'Inception']],
+      [{ sort: 'title' }, ['amélie', 'Inception', 'The Matrix']],
+      [{ sort: 'newest', order: 'asc' }, ['The Matrix', 'Inception', 'amélie']],
+    ])('sorts by %j', async (query, titles) => {
+      await expect(search(query)).resolves.toEqual({ titles, total: 3 });
+    });
+
+    it('paginates with the total of all matches', async () => {
+      await expect(search({ sort: 'title', page: '2', limit: '2' })).resolves.toEqual({
+        titles: ['The Matrix'],
+        total: 3,
+      });
+    });
+  });
+});
