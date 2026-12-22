@@ -58,7 +58,7 @@ src/
 ├── types/
 │   └── express.d.ts          # הרחבת Request בשדה user
 ├── core/
-│   ├── database/             # MongoDatabase (חיבור + syncIndexes), MongoRepository (תרגום duplicate key)
+│   ├── database/             # MongoDatabase (חיבור, syncIndexes ו-transactions), TransactionRunner, MongoRepository (תרגום duplicate key)
 │   ├── docs/                 # OpenApiDocument, DocsModule, apiResponses (עזרי תיעוד)
 │   ├── errors/               # AppError וכל תתי-המחלקות
 │   ├── http/                 # BaseController, RouteModule, HttpServer
@@ -103,18 +103,18 @@ tests/
 
 ### Movie
 
-| שדה                       | סוג             | אילוצים                                                       |
-| ------------------------- | --------------- | ------------------------------------------------------------- |
-| `title`                   | string          | חובה, עד 200 תווים                                            |
-| `releaseYear`             | number          | שלם, בין 1888 לשנה הנוכחית + 5                                |
-| `genres`                  | `Genre[]`       | enum, לפחות ערך אחד                                           |
-| `director`                | string          | חובה                                                          |
-| `cast`                    | string[]        | רשימת שחקנים                                                  |
-| `description`             | string          | עד 2000 תווים                                                 |
-| `createdBy`               | ObjectId → User | ה-admin שיצר את הסרט. לתיעוד בלבד, לא משמש להרשאות (nullable) |
-| `averageRating`           | number \| null  | ערך מחושב (denormalized)                                      |
-| `reviewCount`             | number          | ערך מחושב, ברירת מחדל 0                                       |
-| `createdAt` / `updatedAt` | Date            | timestamps                                                    |
+| שדה                       | סוג             | אילוצים                                                                             |
+| ------------------------- | --------------- | ----------------------------------------------------------------------------------- |
+| `title`                   | string          | חובה, עד 200 תווים                                                                  |
+| `releaseYear`             | number          | שלם, בין 1888 לשנה הנוכחית + 5                                                      |
+| `genres`                  | `Genre[]`       | enum, לפחות ערך אחד                                                                 |
+| `director`                | string          | חובה                                                                                |
+| `cast`                    | string[]        | רשימת שחקנים                                                                        |
+| `description`             | string          | עד 2000 תווים                                                                       |
+| `createdBy`               | ObjectId → User | ה-admin שיצר את הסרט. לתיעוד בלבד, לא משמש להרשאות (nullable). ב-API מוצג שם המשתמש |
+| `averageRating`           | number \| null  | ערך מחושב (denormalized)                                                            |
+| `reviewCount`             | number          | ערך מחושב, ברירת מחדל 0                                                             |
+| `createdAt` / `updatedAt` | Date            | timestamps                                                                          |
 
 **Genre (enum):** Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, SciFi, Thriller, War, Western.
 
@@ -136,7 +136,8 @@ tests/
 **אינדקסים:**
 
 - `{ movie, user }` ייחודי, כלומר ביקורת אחת למשתמש על כל סרט.
-- `{ movie, createdAt }`, לשליפת הביקורות של סרט.
+- `{ movie, createdAt }` ו-`{ movie, rating }`, לשליפת הביקורות של סרט לפי מיון.
+- `{ user, createdAt }`, לשליפת הביקורות של משתמש.
 
 ---
 
@@ -172,6 +173,8 @@ tests/
 10. **ממוצע:** כל ציון הוא מספר שלם, והממוצע מוצג עם ספרה אחת אחרי הנקודה. לדוגמה, הציונים 7, 8, 8 נותנים ממוצע 7.7.
 11. **admin לא יכול לשנות לעצמו role ולא למחוק את עצמו**, כך שהמערכת לא תישאר בלי admin.
 12. **שם משתמש ואימייל ייחודיים בלי תלות באותיות גדולות או קטנות.** אימייל נשמר ב-lowercase, ושם המשתמש נשמר כפי שנכתב.
+13. **שמות במקום מזהים:** ה-DB והשירותים עובדים עם id, אבל מי שכתב ביקורת (`author`) או הוסיף סרט (`createdBy`) מוצג ב-API בשם המשתמש בלבד.
+14. **פעולות כתיבה על ביקורות** (יצירה, עריכה, מחיקה) וחישוב הדירוג רצים ב-transaction אחת דרך `TransactionRunner`. גם מחיקת סרט ומחיקת משתמש, עם כל מה שנגרר מהן.
 
 ---
 
@@ -205,6 +208,7 @@ tests/
 - `director` מחפש חלק משם הבמאי. `genre`, `year` ו-`minRating` הם התאמה מדויקת או סף.
 - ברירת המחדל של `sort` היא `newest`. ברירת המחדל של `order` היא `asc` ל-`title` ו-`desc` לכל השאר.
 - `PATCH /movies/:id` עם body ריק מחזיר 400.
+- `GET /movies/top` ממיין לפי ממוצע, ובשוויון לפי מספר הביקורות. `limit` עד 100, ו-`minReviews` לפחות 1.
 
 ### Reviews
 
@@ -216,6 +220,10 @@ tests/
 | PATCH  | `/reviews/:id`             | 🔒 בעלים/admin |                                     |
 | DELETE | `/reviews/:id`             | 🔒 בעלים/admin | 204                                 |
 | GET    | `/users/:userId/reviews`   | –              | ביקורות של משתמש                    |
+
+- ביקורת מחזירה `author` (שם המשתמש) ו-`text: null` כשאין טקסט.
+- ב-`PATCH`, ‏`text` ריק או `null` מוחק את הטקסט. אם `text` לא נשלח, הוא לא משתנה.
+- רשימת ביקורות של סרט או משתמש שלא קיימים מחזירה 404.
 
 ### Users
 
@@ -307,13 +315,13 @@ tests/
 
 ## 10. מיפוי SOLID
 
-| עיקרון                       | יישום                                                                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **S**: Single Responsibility | Controller מטפל ב-HTTP בלבד, Service בלוגיקה, Repository בנתונים. `RatingService` אחראי רק על חישוב דירוג, ו-`JwtTokenService` רק על טוקנים |
-| **O**: Open/Closed           | סוג שגיאה חדש הוא מחלקה שיורשת מ-`AppError`, בלי שינוי ב-`errorHandler`. אפשר להחליף אלגוריתם hash בלי לגעת ב-`AuthService`                 |
-| **L**: Liskov Substitution   | `MongoMovieRepository` ו-`InMemoryMovieRepository` (לבדיקות) מקיימים את אותו חוזה, והשירות לא מבחין ביניהם                                  |
-| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`MovieReader` (`exists`) וב-`MovieRatingWriter` (`updateRating`), ולא בכל `MovieRepository`                       |
-| **D**: Dependency Inversion  | השירותים תלויים ב-`UserRepository`, `PasswordHasher` ו-`TokenService`. ה-`container.ts` מזריק את המימושים                                   |
+| עיקרון                       | יישום                                                                                                                                                                       |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S**: Single Responsibility | Controller מטפל ב-HTTP בלבד, Service בלוגיקה, Repository בנתונים. `RatingService` אחראי רק על חישוב דירוג, ו-`JwtTokenService` רק על טוקנים                                 |
+| **O**: Open/Closed           | סוג שגיאה חדש הוא מחלקה שיורשת מ-`AppError`, בלי שינוי ב-`errorHandler`. אפשר להחליף אלגוריתם hash בלי לגעת ב-`AuthService`                                                 |
+| **L**: Liskov Substitution   | `MongoMovieRepository` ו-`InMemoryMovieRepository` (לבדיקות) מקיימים את אותו חוזה, והשירות לא מבחין ביניהם                                                                  |
+| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`MovieReader` (`exists`), `RatingService` רק ב-`MovieRatingWriter` (`updateRating`), ו-`MovieService` רק ב-`MovieReviewRemover` (`deleteByMovie`) |
+| **D**: Dependency Inversion  | השירותים תלויים ב-`UserRepository`, `PasswordHasher` ו-`TokenService`. ה-`container.ts` מזריק את המימושים                                                                   |
 
 **דוגמה לחתימה:**
 
@@ -322,8 +330,10 @@ export class ReviewService {
   constructor(
     private readonly reviews: ReviewRepository,
     private readonly movies: MovieReader,
+    private readonly users: UserReader,
     private readonly ratings: RatingCalculator,
     private readonly ownership: OwnershipPolicy,
+    private readonly transactions: TransactionRunner,
   ) {}
 }
 ```
@@ -429,3 +439,4 @@ feature/* ─PR─▶ development ─PR (release)─▶ main + tag
 | 6   | חיפוש סרטים                       | חיפוש חלקי (regex מוגן) במקום text index, שמוצא רק מילים שלמות |
 | 7   | `GET /movies/top` ו-cascade       | נבנים בשלב 4 יחד עם הביקורות                                   |
 | 8   | `PATCH` עם body ריק               | 400                                                            |
+| 9   | הצגת משתמשים ב-API                | שם משתמש בלבד בביקורות ובסרטים. ה-id נשאר בתוך המערכת          |
