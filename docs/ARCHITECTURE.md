@@ -87,47 +87,49 @@ tests/
 
 ### User
 
-| שדה | סוג | אילוצים |
-|---|---|---|
-| `username` | string | ייחודי, 3–30 תווים |
-| `email` | string | ייחודי, lowercase, פורמט אימייל |
-| `passwordHash` | string | `select: false`, לא נחשף ב-API אף פעם |
-| `role` | `'user' \| 'admin'` | ברירת מחדל `user` |
-| `createdAt` / `updatedAt` | Date | timestamps |
+| שדה                       | סוג                 | אילוצים                               |
+| ------------------------- | ------------------- | ------------------------------------- |
+| `username`                | string              | ייחודי, 3–30 תווים                    |
+| `email`                   | string              | ייחודי, lowercase, פורמט אימייל       |
+| `passwordHash`            | string              | `select: false`, לא נחשף ב-API אף פעם |
+| `role`                    | `'user' \| 'admin'` | ברירת מחדל `user`                     |
+| `createdAt` / `updatedAt` | Date                | timestamps                            |
 
 ### Movie
 
-| שדה | סוג | אילוצים |
-|---|---|---|
-| `title` | string | חובה, עד 200 תווים |
-| `releaseYear` | number | שלם, בין 1888 לשנה הנוכחית + 5 |
-| `genres` | `Genre[]` | enum, לפחות ערך אחד |
-| `director` | string | חובה |
-| `cast` | string[] | רשימת שחקנים |
-| `description` | string | עד 2000 תווים |
-| `createdBy` | ObjectId → User | ה-admin שיצר את הסרט. לתיעוד בלבד, לא משמש להרשאות (nullable) |
-| `averageRating` | number \| null | ערך מחושב (denormalized) |
-| `reviewCount` | number | ערך מחושב, ברירת מחדל 0 |
-| `createdAt` / `updatedAt` | Date | timestamps |
+| שדה                       | סוג             | אילוצים                                                       |
+| ------------------------- | --------------- | ------------------------------------------------------------- |
+| `title`                   | string          | חובה, עד 200 תווים                                            |
+| `releaseYear`             | number          | שלם, בין 1888 לשנה הנוכחית + 5                                |
+| `genres`                  | `Genre[]`       | enum, לפחות ערך אחד                                           |
+| `director`                | string          | חובה                                                          |
+| `cast`                    | string[]        | רשימת שחקנים                                                  |
+| `description`             | string          | עד 2000 תווים                                                 |
+| `createdBy`               | ObjectId → User | ה-admin שיצר את הסרט. לתיעוד בלבד, לא משמש להרשאות (nullable) |
+| `averageRating`           | number \| null  | ערך מחושב (denormalized)                                      |
+| `reviewCount`             | number          | ערך מחושב, ברירת מחדל 0                                       |
+| `createdAt` / `updatedAt` | Date            | timestamps                                                    |
 
 **Genre (enum):** Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History, Horror, Music, Mystery, Romance, SciFi, Thriller, War, Western.
 
 **אינדקסים:**
+
 - `{ title, releaseYear }` ייחודי, כדי למנוע כפילות של אותו סרט.
 - text index על `title`, `description`, `director` ו-`cast`, לחיפוש חופשי.
 - `genres`, `releaseYear` ו-`averageRating`, לסינון ולמיון.
 
 ### Review
 
-| שדה | סוג | אילוצים |
-|---|---|---|
-| `movie` | ObjectId → Movie | חובה |
-| `user` | ObjectId → User | חובה |
-| `rating` | integer | חובה, מספר שלם בין 1 ל-10 |
-| `text` | string | אופציונלי, עד 2000 תווים |
-| `createdAt` / `updatedAt` | Date | timestamps |
+| שדה                       | סוג              | אילוצים                   |
+| ------------------------- | ---------------- | ------------------------- |
+| `movie`                   | ObjectId → Movie | חובה                      |
+| `user`                    | ObjectId → User  | חובה                      |
+| `rating`                  | integer          | חובה, מספר שלם בין 1 ל-10 |
+| `text`                    | string           | אופציונלי, עד 2000 תווים  |
+| `createdAt` / `updatedAt` | Date             | timestamps                |
 
 **אינדקסים:**
+
 - `{ movie, user }` ייחודי, כלומר ביקורת אחת למשתמש על כל סרט.
 - `{ movie, createdAt }`, לשליפת הביקורות של סרט.
 
@@ -135,15 +137,16 @@ tests/
 
 ## 5. הרשאות
 
-| פעולה | אורח | משתמש רשום | בעל הביקורת | admin |
-|---|---|---|---|---|
-| צפייה וחיפוש של סרטים וביקורות | ✅ | ✅ | ✅ | ✅ |
-| הוספה, עריכה או מחיקה של סרט | ❌ | ❌ | – | ✅ |
-| כתיבת ביקורת | ❌ | ✅ (פעם אחת לסרט) | – | ✅ (פעם אחת לסרט) |
-| עריכה או מחיקה של ביקורת | ❌ | ❌ | ✅ | ✅ |
-| ניהול משתמשים | ❌ | ❌ | – | ✅ |
+| פעולה                          | אורח | משתמש רשום        | בעל הביקורת | admin             |
+| ------------------------------ | ---- | ----------------- | ----------- | ----------------- |
+| צפייה וחיפוש של סרטים וביקורות | ✅   | ✅                | ✅          | ✅                |
+| הוספה, עריכה או מחיקה של סרט   | ❌   | ❌                | –           | ✅                |
+| כתיבת ביקורת                   | ❌   | ✅ (פעם אחת לסרט) | –           | ✅ (פעם אחת לסרט) |
+| עריכה או מחיקה של ביקורת       | ❌   | ❌                | ✅          | ✅                |
+| ניהול משתמשים                  | ❌   | ❌                | –           | ✅                |
 
 **מימוש:**
+
 - **Authentication:** `authenticate` מאמת JWT מה-header `Authorization: Bearer <token>` ומצמיד ל-request את `{ id, role }`.
 - **Role:** `authorize('admin')` ברמת ה-route. כך מוגנים כל נתיבי הכתיבה של סרטים וכל נתיבי ניהול המשתמשים.
 - **בעלות (ביקורות בלבד):** נבדקת בשכבת ה-Service באמצעות `OwnershipPolicy`: הבעלים או admin. זה כלל עסקי שדורש לטעון את המסמך, ולכן הוא לא שייך ל-route.
@@ -171,45 +174,45 @@ tests/
 
 ### Auth
 
-| Method | Path | הרשאה | תגובה |
-|---|---|---|---|
-| POST | `/auth/register` | – | 201 `{ user, token }` |
-| POST | `/auth/login` | – | 200 `{ user, token }` |
-| GET | `/auth/me` | 🔒 | 200 `user` |
+| Method | Path             | הרשאה | תגובה                 |
+| ------ | ---------------- | ----- | --------------------- |
+| POST   | `/auth/register` | –     | 201 `{ user, token }` |
+| POST   | `/auth/login`    | –     | 200 `{ user, token }` |
+| GET    | `/auth/me`       | 🔒    | 200 `user`            |
 
 ### Movies
 
-| Method | Path | הרשאה | הערות |
-|---|---|---|---|
-| GET | `/movies` | – | חיפוש, סינון, מיון ו-pagination (פירוט בהמשך) |
-| GET | `/movies/top` | – | `?limit=10&minReviews=3`, הסרטים המדורגים ביותר |
-| GET | `/movies/:id` | – | כולל `averageRating` ו-`reviewCount` |
-| POST | `/movies` | 🔒 admin | 201 |
-| PATCH | `/movies/:id` | 🔒 admin | 200 |
-| DELETE | `/movies/:id` | 🔒 admin | 204, cascade לביקורות |
+| Method | Path          | הרשאה    | הערות                                           |
+| ------ | ------------- | -------- | ----------------------------------------------- |
+| GET    | `/movies`     | –        | חיפוש, סינון, מיון ו-pagination (פירוט בהמשך)   |
+| GET    | `/movies/top` | –        | `?limit=10&minReviews=3`, הסרטים המדורגים ביותר |
+| GET    | `/movies/:id` | –        | כולל `averageRating` ו-`reviewCount`            |
+| POST   | `/movies`     | 🔒 admin | 201                                             |
+| PATCH  | `/movies/:id` | 🔒 admin | 200                                             |
+| DELETE | `/movies/:id` | 🔒 admin | 204, cascade לביקורות                           |
 
 **פרמטרי query של `GET /movies`:**
 `search`, `genre`, `year`, `director`, `minRating`, `sort=rating|year|title|newest`, `order=asc|desc`, `page` (ברירת מחדל 1), `limit` (ברירת מחדל 20, מקסימום 100).
 
 ### Reviews
 
-| Method | Path | הרשאה | הערות |
-|---|---|---|---|
-| GET | `/movies/:movieId/reviews` | – | `?page=&limit=&sort=newest\|rating` |
-| POST | `/movies/:movieId/reviews` | 🔒 | 201, או 409 אם כבר קיימת ביקורת |
-| GET | `/reviews/:id` | – | |
-| PATCH | `/reviews/:id` | 🔒 בעלים/admin | |
-| DELETE | `/reviews/:id` | 🔒 בעלים/admin | 204 |
-| GET | `/users/:userId/reviews` | – | ביקורות של משתמש |
+| Method | Path                       | הרשאה          | הערות                               |
+| ------ | -------------------------- | -------------- | ----------------------------------- |
+| GET    | `/movies/:movieId/reviews` | –              | `?page=&limit=&sort=newest\|rating` |
+| POST   | `/movies/:movieId/reviews` | 🔒             | 201, או 409 אם כבר קיימת ביקורת     |
+| GET    | `/reviews/:id`             | –              |                                     |
+| PATCH  | `/reviews/:id`             | 🔒 בעלים/admin |                                     |
+| DELETE | `/reviews/:id`             | 🔒 בעלים/admin | 204                                 |
+| GET    | `/users/:userId/reviews`   | –              | ביקורות של משתמש                    |
 
 ### Users
 
-| Method | Path | הרשאה |
-|---|---|---|
-| GET | `/users` | 🔒 admin |
-| GET | `/users/:id` | 🔒 admin או המשתמש עצמו |
-| PATCH | `/users/:id/role` | 🔒 admin |
-| DELETE | `/users/:id` | 🔒 admin |
+| Method | Path              | הרשאה                   |
+| ------ | ----------------- | ----------------------- |
+| GET    | `/users`          | 🔒 admin                |
+| GET    | `/users/:id`      | 🔒 admin או המשתמש עצמו |
+| PATCH  | `/users/:id/role` | 🔒 admin                |
+| DELETE | `/users/:id`      | 🔒 admin                |
 
 ### Docs
 
@@ -237,16 +240,16 @@ tests/
 
 ### קודי סטטוס
 
-| קוד | מתי |
-|---|---|
-| 200 / 201 / 204 | הצלחה / נוצר / נמחק |
-| 400 | ולידציה נכשלה או ObjectId לא תקין |
-| 401 | חסר טוקן או שהטוקן לא תקין |
-| 403 | אין הרשאה (פעולה של admin בלבד, או ביקורת של משתמש אחר) |
-| 404 | המשאב לא נמצא |
-| 409 | כפילות (אימייל, סרט, ביקורת שנייה) |
-| 429 | חריגה מ-rate limit |
-| 500 | שגיאה לא צפויה |
+| קוד             | מתי                                                     |
+| --------------- | ------------------------------------------------------- |
+| 200 / 201 / 204 | הצלחה / נוצר / נמחק                                     |
+| 400             | ולידציה נכשלה או ObjectId לא תקין                       |
+| 401             | חסר טוקן או שהטוקן לא תקין                              |
+| 403             | אין הרשאה (פעולה של admin בלבד, או ביקורת של משתמש אחר) |
+| 404             | המשאב לא נמצא                                           |
+| 409             | כפילות (אימייל, סרט, ביקורת שנייה)                      |
+| 429             | חריגה מ-rate limit                                      |
+| 500             | שגיאה לא צפויה                                          |
 
 ---
 
@@ -283,13 +286,13 @@ tests/
 
 ## 10. מיפוי SOLID
 
-| עיקרון | יישום |
-|---|---|
+| עיקרון                       | יישום                                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | **S**: Single Responsibility | Controller מטפל ב-HTTP בלבד, Service בלוגיקה, Repository בנתונים. `RatingService` אחראי רק על חישוב דירוג, ו-`JwtTokenService` רק על טוקנים |
-| **O**: Open/Closed | סוג שגיאה חדש הוא מחלקה שיורשת מ-`AppError`, בלי שינוי ב-`errorHandler`. אפשר להחליף אלגוריתם hash בלי לגעת ב-`AuthService` |
-| **L**: Liskov Substitution | `MongoMovieRepository` ו-`InMemoryMovieRepository` (לבדיקות) מקיימים את אותו חוזה, והשירות לא מבחין ביניהם |
-| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`IMovieReader` (`exists`) וב-`IMovieRatingWriter` (`updateRating`), ולא בכל `IMovieRepository` |
-| **D**: Dependency Inversion | השירותים תלויים ב-`IUserRepository`, `IPasswordHasher` ו-`ITokenService`. ה-`container.ts` מזריק את המימושים |
+| **O**: Open/Closed           | סוג שגיאה חדש הוא מחלקה שיורשת מ-`AppError`, בלי שינוי ב-`errorHandler`. אפשר להחליף אלגוריתם hash בלי לגעת ב-`AuthService`                 |
+| **L**: Liskov Substitution   | `MongoMovieRepository` ו-`InMemoryMovieRepository` (לבדיקות) מקיימים את אותו חוזה, והשירות לא מבחין ביניהם                                  |
+| **I**: Interface Segregation | `ReviewService` תלוי רק ב-`IMovieReader` (`exists`) וב-`IMovieRatingWriter` (`updateRating`), ולא בכל `IMovieRepository`                    |
+| **D**: Dependency Inversion  | השירותים תלויים ב-`IUserRepository`, `IPasswordHasher` ו-`ITokenService`. ה-`container.ts` מזריק את המימושים                                |
 
 **דוגמה לחתימה:**
 
@@ -308,24 +311,24 @@ export class ReviewService {
 
 ## 11. אסטרטגיית בדיקות (TDD)
 
-| רמה | כלים | מה נבדק |
-|---|---|---|
-| **Unit** | Jest + ts-jest, Fakes בזיכרון | שירותים: כללים עסקיים, הרשאות בעלות, חישוב ממוצע, מקרי קצה |
+| רמה             | כלים                            | מה נבדק                                                                            |
+| --------------- | ------------------------------- | ---------------------------------------------------------------------------------- |
+| **Unit**        | Jest + ts-jest, Fakes בזיכרון   | שירותים: כללים עסקיים, הרשאות בעלות, חישוב ממוצע, מקרי קצה                         |
 | **Integration** | mongodb-memory-server (ReplSet) | Repositories: חיפוש וסינון, אינדקסים ייחודיים, aggregation, transaction של cascade |
-| **API** | supertest | כל endpoint: סטטוסים, ולידציה, 401/403/404/409, פורמט תגובה |
+| **API**         | supertest                       | כל endpoint: סטטוסים, ולידציה, 401/403/404/409, פורמט תגובה                        |
 
-- **מחזור העבודה:** 🔴 בדיקה שנכשלת, 🟢 מימוש מינימלי שמעביר אותה, 🔵 refactor. היסטוריית ה-commits תשקף את המחזור.
-- **Coverage:** סף מינימלי של 80% ב-`jest.config`.
+- **מחזור העבודה:** 🔴 בדיקה שנכשלת, 🟢 מימוש מינימלי שמעביר אותה, 🔵 refactor.
+- **הרצה:** Jest רץ עם `--experimental-vm-modules`, כי הדרייבר של MongoDB טוען את `os` ב-dynamic `import()`. בלי הדגל ה-handshake מול השרת נכשל.
 
 ---
 
 ## 12. כלים ותהליך עבודה
 
-- **כלי פיתוח:** ESLint (typescript-eslint), Prettier, ו-husky + lint-staged לפני כל commit.
+- **כלי פיתוח:** ESLint (typescript-eslint במצב strict) ו-Prettier. מריצים `lint`, `typecheck` ו-`test` לפני כל commit.
 - **CI:** GitHub Actions מריץ lint, build ו-test על כל push ו-PR.
 - **Git:** ראו סעיף 12.1.
 - **הרצה מקומית:** `docker-compose.yml` מרים את MongoDB כ-replica set.
-- **סקריפטים:** `dev`, `build`, `start`, `test`, `test:unit`, `test:int`, `test:api`, `test:coverage`, `seed`, `lint`, `format`.
+- **סקריפטים:** `dev`, `build`, `start`, `test`, `test:unit`, `test:int`, `test:api`, `seed`, `lint`, `format`, `typecheck`.
 
 ### 12.1 מדיניות Git (מחייבת)
 
@@ -335,14 +338,14 @@ export class ReviewService {
 - כל עבודה מתבצעת ב-branch קצר מועד שנפתח מ-`main` העדכני, ונמחק אחרי ה-merge.
 - **מוסכמת שמות:** `<type>/<short-kebab-description>`
 
-| type | שימוש | דוגמה |
-|---|---|---|
-| `feature/` | יכולת חדשה | `feature/movies-crud` |
-| `fix/` | תיקון באג | `fix/rating-rounding` |
-| `test/` | הוספת בדיקות בלבד | `test/review-service-edge-cases` |
+| type        | שימוש                        | דוגמה                               |
+| ----------- | ---------------------------- | ----------------------------------- |
+| `feature/`  | יכולת חדשה                   | `feature/movies-crud`               |
+| `fix/`      | תיקון באג                    | `fix/rating-rounding`               |
+| `test/`     | הוספת בדיקות בלבד            | `test/review-service-edge-cases`    |
 | `refactor/` | שינוי מבנה בלי שינוי התנהגות | `refactor/extract-ownership-policy` |
-| `docs/` | תיעוד | `docs/architecture` |
-| `chore/` | תשתית, כלים, CI, תלויות | `chore/project-skeleton` |
+| `docs/`     | תיעוד                        | `docs/architecture`                 |
+| `chore/`    | תשתית, כלים, CI, תלויות      | `chore/project-skeleton`            |
 
 - כל branch עוסק בנושא אחד. אם צץ נושא נוסף, פותחים לו branch נפרד.
 
@@ -358,9 +361,8 @@ export class ReviewService {
 - **scopes:** `auth`, `users`, `movies`, `reviews`, `ratings`, `core`, `config`, `docs`, `ci`
 - **subject:** באנגלית, בגוף ציווי (imperative), באות קטנה, בלי נקודה בסוף, עד 72 תווים. לדוגמה: `feat(movies): add text search endpoint`
 - **commit אטומי:** שינוי לוגי אחד, שמתקמפל ועובר בדיקות. לא מערבבים refactor עם feature.
-- **commits של TDD:** `test(reviews): add failing test for duplicate review` ואחריו `feat(reviews): reject second review per user`.
+- **TDD ב-commits:** כותבים קודם את הבדיקה, אבל עושים לה commit יחד עם המימוש שמעביר אותה. כך כל commit ירוק.
 - אסור לעשות commit ל-`.env`, ל-`node_modules`, ל-`dist` או ל-`coverage` (מוגדרים ב-`.gitignore`).
-- ה-hook ‏`commitlint` (דרך husky) אוכף את הפורמט.
 
 **Pull Requests**
 
@@ -387,10 +389,10 @@ export class ReviewService {
 
 ## 13. החלטות שהוכרעו
 
-| # | נושא | החלטה |
-|---|---|---|
-| 1 | דירוג | ציון שלם בין 1 ל-10. הממוצע מוצג עם ספרה אחת אחרי הנקודה |
-| 2 | ביקורות למשתמש על כל סרט | אחת בלבד, נאכף באינדקס ייחודי ומחזיר 409 |
-| 3 | ניהול סרטים (הוספה, עריכה, מחיקה) | admin בלבד |
-| 4 | מחיקת סרט | מחיקה גם של כל הביקורות שלו (cascade, ב-transaction) |
-| 5 | טקסט ביקורת | אופציונלי. אפשר לדרג בלי טקסט |
+| #   | נושא                              | החלטה                                                    |
+| --- | --------------------------------- | -------------------------------------------------------- |
+| 1   | דירוג                             | ציון שלם בין 1 ל-10. הממוצע מוצג עם ספרה אחת אחרי הנקודה |
+| 2   | ביקורות למשתמש על כל סרט          | אחת בלבד, נאכף באינדקס ייחודי ומחזיר 409                 |
+| 3   | ניהול סרטים (הוספה, עריכה, מחיקה) | admin בלבד                                               |
+| 4   | מחיקת סרט                         | מחיקה גם של כל הביקורות שלו (cascade, ב-transaction)     |
+| 5   | טקסט ביקורת                       | אופציונלי. אפשר לדרג בלי טקסט                            |
