@@ -98,6 +98,31 @@ describe('MongoReviewRepository', () => {
     await expect(reviews.delete(created.id)).resolves.toBe(false);
   });
 
+  it('deletes all the reviews of a movie', async () => {
+    await review(neo);
+    await review(trinity);
+    await review(neo, inception);
+
+    await reviews.deleteByMovie(matrix);
+
+    await expect(reviews.ratingStats(matrix)).resolves.toMatchObject({ count: 0 });
+    await expect(reviews.ratingStats(inception)).resolves.toMatchObject({ count: 1 });
+  });
+
+  it('deletes all the reviews of an author and tells which movies they were on', async () => {
+    await review(neo);
+    await review(neo, inception);
+    const kept = await review(trinity);
+
+    const movieIds = await reviews.deleteByAuthor(neo.id);
+
+    expect([...movieIds].sort()).toEqual([matrix, inception].sort());
+    await expect(list(reviews.listByAuthor(neo.id, { page: 1, limit: 10 }))).resolves.toMatchObject({
+      total: 0,
+    });
+    await expect(reviews.findById(kept.id)).resolves.toEqual(kept);
+  });
+
   it('sums and counts the ratings of a movie', async () => {
     await review(neo, matrix, 7);
     await review(trinity, matrix, 8);

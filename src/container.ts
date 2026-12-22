@@ -50,8 +50,11 @@ export class Container {
         authenticator,
         config.get('AUTH_RATE_LIMIT'),
       ),
-      new UsersModule(new UserController(new UserService(users)), authenticator),
-      new MoviesModule(new MovieController(new MovieService(movies)), authenticator),
+      new UsersModule(
+        new UserController(new UserService(users, movies, reviews, ratings, this.database)),
+        authenticator,
+      ),
+      new MoviesModule(new MovieController(new MovieService(movies, reviews, this.database)), authenticator),
       new ReviewsModule(
         new ReviewController(
           new ReviewService(reviews, movies, users, ratings, new OwnershipPolicy(), this.database),

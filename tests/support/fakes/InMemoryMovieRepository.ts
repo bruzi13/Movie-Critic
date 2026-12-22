@@ -36,6 +36,13 @@ export class InMemoryMovieRepository implements MovieRepository {
     return Promise.resolve();
   }
 
+  clearCreator(userId: string): Promise<void> {
+    for (const movie of this.records.values()) {
+      if (movie.createdBy === userId) this.records.set(movie.id, { ...movie, createdBy: null });
+    }
+    return Promise.resolve();
+  }
+
   findById(id: string): Promise<Movie | null> {
     return Promise.resolve(this.records.get(id) ?? null);
   }

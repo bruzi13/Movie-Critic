@@ -242,4 +242,40 @@ describe('Reviews API', () => {
       expect(response.status).toBe(404);
     });
   });
+
+  it('deletes the reviews of a deleted user and updates the movie rating', async () => {
+    const { id } = await review(neo, 2);
+    await review(trinity, 9);
+
+    const response = await app.http
+      .delete(`/api/v1/users/${neo.user.id}`)
+      .set('Authorization', admin.authorization);
+
+    expect(response.status).toBe(204);
+    expect((await app.http.get(`/api/v1/reviews/${id}`)).status).toBe(404);
+    await expect(movieRating()).resolves.toEqual({ averageRating: 9, reviewCount: 1 });
+  });
+
+  it('keeps the movies of a deleted admin without a creator', async () => {
+    const smith = await app.signUp('smith', 'admin');
+
+    const response = await app.http
+      .delete(`/api/v1/users/${admin.user.id}`)
+      .set('Authorization', smith.authorization);
+    const movie = await app.http.get(`/api/v1/movies/${matrix.id}`);
+
+    expect(response.status).toBe(204);
+    expect(movie.body).toMatchObject({ data: { title: 'The Matrix', createdBy: null } });
+  });
+
+  it('deletes the reviews of a deleted movie', async () => {
+    const { id } = await review(neo);
+
+    const response = await app.http
+      .delete(`/api/v1/movies/${matrix.id}`)
+      .set('Authorization', admin.authorization);
+
+    expect(response.status).toBe(204);
+    expect((await app.http.get(`/api/v1/reviews/${id}`)).status).toBe(404);
+  });
 });

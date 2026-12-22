@@ -60,6 +60,16 @@ export class MongoReviewRepository extends MongoRepository implements ReviewRepo
     return deletedCount === 1;
   }
 
+  async deleteByMovie(movieId: string): Promise<void> {
+    await this.model.deleteMany({ movie: movieId });
+  }
+
+  async deleteByAuthor(authorId: string): Promise<readonly string[]> {
+    const movieIds = await this.model.distinct('movie', { user: authorId });
+    await this.model.deleteMany({ user: authorId });
+    return movieIds.map((id) => id.toString());
+  }
+
   async ratingStats(movieId: string): Promise<RatingStats> {
     const [stats] = await this.model.aggregate<RatingStats>([
       { $match: { movie: new Types.ObjectId(movieId) } },

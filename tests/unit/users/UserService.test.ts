@@ -1,13 +1,20 @@
 import { Types } from 'mongoose';
 import { ForbiddenError, NotFoundError } from '../../../src/core/errors/AppError';
+import { RatingService } from '../../../src/modules/ratings/RatingService';
 import type { User } from '../../../src/modules/users/User';
 import { UserService } from '../../../src/modules/users/UserService';
+import { FakeTransactionRunner } from '../../support/fakes/FakeTransactionRunner';
+import { InMemoryMovieRepository } from '../../support/fakes/InMemoryMovieRepository';
+import { InMemoryReviewRepository } from '../../support/fakes/InMemoryReviewRepository';
 import { InMemoryUserRepository } from '../../support/fakes/InMemoryUserRepository';
 
 const unknownId = new Types.ObjectId().toString();
 
 describe('UserService', () => {
   let users: InMemoryUserRepository;
+  let movies: InMemoryMovieRepository;
+  let reviews: InMemoryReviewRepository;
+  let transactions: FakeTransactionRunner;
   let service: UserService;
   let admin: User;
   let neo: User;
@@ -15,7 +22,10 @@ describe('UserService', () => {
 
   beforeEach(async () => {
     users = new InMemoryUserRepository();
-    service = new UserService(users);
+    movies = new InMemoryMovieRepository();
+    reviews = new InMemoryReviewRepository(users);
+    transactions = new FakeTransactionRunner();
+    service = new UserService(users, movies, reviews, new RatingService(reviews, movies), transactions);
     admin = await users.seed('morpheus', 'admin');
     neo = await users.seed('neo');
     trinity = await users.seed('trinity');
@@ -64,6 +74,29 @@ describe('UserService', () => {
       await service.delete(admin, neo.id);
 
       await expect(users.findById(neo.id)).resolves.toBeNull();
+    });
+
+    it('removes their reviews, updates the ratings and keeps their movies, in one transaction', async () => {
+      const matrix = await movies.create({
+        title: 'The Matrix',
+        releaseYear: 1999,
+        genres: ['SciFi'],
+        director: 'Lana Wachowski',
+        cast: [],
+        description: '',
+        createdBy: neo.id,
+      });
+      await reviews.create({ movieId: matrix.id, authorId: neo.id, rating: 2, text: null });
+      await reviews.create({ movieId: matrix.id, authorId: trinity.id, rating: 9, text: null });
+
+      await service.delete(admin, neo.id);
+
+      await expect(movies.findById(matrix.id)).resolves.toMatchObject({
+        createdBy: null,
+        averageRating: 9,
+        reviewCount: 1,
+      });
+      expect(transactions.runs).toBe(1);
     });
 
     it('forbids an admin from deleting themselves', async () => {

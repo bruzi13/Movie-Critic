@@ -124,6 +124,16 @@ describe('MongoMovieRepository', () => {
     await expect(movies.findById(created.id)).resolves.toMatchObject({ averageRating: 7.7, reviewCount: 3 });
   });
 
+  it('clears the creator only from their own movies', async () => {
+    const matrix = await movies.create(movie());
+    const inception = await movies.create(movie({ title: 'Inception', createdBy: unknownId }));
+
+    await movies.clearCreator(createdBy);
+
+    await expect(movies.findById(matrix.id)).resolves.toMatchObject({ createdBy: null });
+    await expect(movies.findById(inception.id)).resolves.toMatchObject({ createdBy: unknownId });
+  });
+
   it('deletes a movie once', async () => {
     const created = await movies.create(movie());
 
