@@ -59,6 +59,7 @@ src/
 │   └── express.d.ts          # הרחבת Request בשדה user
 ├── core/
 │   ├── database/             # MongoDatabase (חיבור + syncIndexes), MongoRepository (תרגום duplicate key)
+│   ├── docs/                 # OpenApiDocument, DocsModule, apiResponses (עזרי תיעוד)
 │   ├── errors/               # AppError וכל תתי-המחלקות
 │   ├── http/                 # BaseController, RouteModule, HttpServer
 │   ├── logging/              # Logger (interface)
@@ -69,14 +70,12 @@ src/
 │   └── validation/           # objectIdSchema, idParamsSchema
 ├── modules/
 │   ├── health/               # HealthModule
-│   ├── auth/                 # AuthModule, AuthController, AuthService, auth.schemas
+│   ├── auth/                 # AuthModule, AuthController, AuthService, auth.schemas, auth.docs
 │   ├── users/                # User, UserRepository, user.model, MongoUserRepository,
-│   │                         #   UserService, UserController, UsersModule, user.schemas
+│   │                         #   UserService, UserController, UsersModule, user.schemas, user.docs
 │   ├── movies/               # אותו מבנה כמו users
 │   ├── reviews/              # אותו מבנה כמו users
 │   └── ratings/              # RatingService: חישוב ממוצע ומספר ביקורות
-├── docs/
-│   └── openapi.ts            # יצירת מסמך OpenAPI מתוך סכמות zod
 └── scripts/
     └── seed.ts               # יצירת admin ראשוני ונתוני דוגמה
 scripts/
@@ -225,8 +224,8 @@ tests/
 
 ### Docs
 
-- `GET /api-docs`: ‏Swagger UI
-- `GET /api-docs.json`: מסמך OpenAPI
+- `GET /docs`: ‏Swagger UI
+- `GET /docs/openapi.json`: מסמך OpenAPI
 
 ### פורמט תגובה
 
@@ -266,6 +265,9 @@ tests/
 
 - **ולידציה:** סכמות zod מגדירות את `body`, `params` ו-`query` של כל endpoint. ה-middleware `RequestValidator` בודק אותן לפני ה-controller, מחליף אותן בערכים המפוענחים (כולל trim, ברירות מחדל והסרת שדות לא מוכרים), ומחזיר 400 עם פירוט של כל השדות השגויים.
 - **Swagger:** הספרייה `@asteasolutions/zod-to-openapi` מייצרת את מסמך OpenAPI מאותן סכמות, כך שהתיעוד תמיד מסונכרן עם הקוד.
+  - כל `RouteModule` מספק `docs` משלו (קובץ `*.docs.ts`): תקציר, הרשאה ותגובות. סכמות הבקשה נלקחות מ-`*.schemas.ts`.
+  - `DocsModule` מגיש את Swagger UI ב-`/api/v1/docs` ואת המסמך ב-`/api/v1/docs/openapi.json`, עם כפתור Authorize ל-JWT.
+  - בדיקת API משווה את ה-routes שהאפליקציה מגישה ל-routes המתועדים, כך ש-endpoint לא מתועד מכשיל את הבדיקות.
 - **היררכיית שגיאות:**
   ```
   AppError (abstract: statusCode, code)
