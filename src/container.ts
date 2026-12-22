@@ -1,6 +1,8 @@
 import { App } from './app';
 import type { Config } from './config/Config';
 import { MongoDatabase } from './core/database/MongoDatabase';
+import { DocsModule } from './core/docs/DocsModule';
+import { OpenApiDocument } from './core/docs/OpenApiDocument';
 import { HttpServer } from './core/http/HttpServer';
 import type { Logger } from './core/logging/Logger';
 import { Authenticator } from './core/middlewares/Authenticator';
@@ -28,16 +30,18 @@ export class Container {
     const hasher = new BcryptPasswordHasher(config.get('BCRYPT_ROUNDS'));
     const authenticator = new Authenticator(tokens, users);
 
+    const modules = [
+      new HealthModule(this.database),
+      new AuthModule(
+        new AuthController(new AuthService(users, hasher, tokens)),
+        authenticator,
+        config.get('AUTH_RATE_LIMIT'),
+      ),
+      new UsersModule(new UserController(new UserService(users)), authenticator),
+    ];
+
     this.app = new App(
-      [
-        new HealthModule(this.database),
-        new AuthModule(
-          new AuthController(new AuthService(users, hasher, tokens)),
-          authenticator,
-          config.get('AUTH_RATE_LIMIT'),
-        ),
-        new UsersModule(new UserController(new UserService(users)), authenticator),
-      ],
+      [...modules, new DocsModule(new OpenApiDocument(App.apiPrefix), modules)],
       new ErrorHandler(logger),
     );
     this.server = new HttpServer(this.app, this.database, config.get('PORT'), logger);

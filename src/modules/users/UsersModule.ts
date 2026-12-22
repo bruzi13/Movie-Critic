@@ -4,12 +4,14 @@ import type { Authenticator } from '../../core/middlewares/Authenticator';
 import { RequestValidator } from '../../core/middlewares/RequestValidator';
 import { paginationSchema } from '../../core/pagination/Pagination';
 import { idParamsSchema } from '../../core/validation/idParams';
+import { userDocs } from './user.docs';
 import { changeRoleSchema } from './user.schemas';
 import type { UserController } from './UserController';
 
 export class UsersModule implements RouteModule {
   readonly path = '/users';
   readonly router = Router();
+  readonly docs = userDocs;
 
   constructor(controller: UserController, authenticator: Authenticator) {
     const { authenticate } = authenticator;
