@@ -242,4 +242,15 @@ describe('Reviews API', () => {
       expect(response.status).toBe(404);
     });
   });
+
+  it('deletes the reviews of a deleted movie', async () => {
+    const { id } = await review(neo);
+
+    const response = await app.http
+      .delete(`/api/v1/movies/${matrix.id}`)
+      .set('Authorization', admin.authorization);
+
+    expect(response.status).toBe(204);
+    expect((await app.http.get(`/api/v1/reviews/${id}`)).status).toBe(404);
+  });
 });

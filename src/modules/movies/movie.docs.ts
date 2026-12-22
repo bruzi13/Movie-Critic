@@ -79,7 +79,7 @@ export const movieDocs: readonly RouteConfig[] = [
     method: 'delete',
     path: '/{id}',
     tags,
-    summary: 'Delete a movie (admin)',
+    summary: 'Delete a movie and its reviews (admin)',
     security: bearerAuth,
     request: { params: idParamsSchema },
     responses: { 204: noContentResponse, ...errorResponses(400, 401, 403, 404) },

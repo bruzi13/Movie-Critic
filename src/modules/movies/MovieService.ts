@@ -1,12 +1,18 @@
+import type { TransactionRunner } from '../../core/database/TransactionRunner';
 import { NotFoundError } from '../../core/errors/AppError';
 import type { Page } from '../../core/pagination/Pagination';
+import type { MovieReviewRemover } from '../reviews/ReviewRepository';
 import type { User } from '../users/User';
 import type { Movie } from './Movie';
 import type { MovieChanges, MovieInput, MovieSearch } from './movie.schemas';
 import type { MovieRepository } from './MovieRepository';
 
 export class MovieService {
-  constructor(private readonly movies: MovieRepository) {}
+  constructor(
+    private readonly movies: MovieRepository,
+    private readonly reviews: MovieReviewRemover,
+    private readonly transactions: TransactionRunner,
+  ) {}
 
   search(query: MovieSearch): Promise<Page<Movie>> {
     return this.movies.search(query);
@@ -24,8 +30,11 @@ export class MovieService {
     return MovieService.found(await this.movies.update(id, changes));
   }
 
-  async delete(id: string): Promise<void> {
-    if (!(await this.movies.delete(id))) throw new NotFoundError('Movie');
+  delete(id: string): Promise<void> {
+    return this.transactions.run(async () => {
+      if (!(await this.movies.delete(id))) throw new NotFoundError('Movie');
+      await this.reviews.deleteByMovie(id);
+    });
   }
 
   private static found(movie: Movie | null): Movie {

@@ -4,7 +4,10 @@ import type { Movie } from '../../../src/modules/movies/Movie';
 import { createMovieSchema, movieSearchSchema } from '../../../src/modules/movies/movie.schemas';
 import { MovieService } from '../../../src/modules/movies/MovieService';
 import type { User } from '../../../src/modules/users/User';
+import { FakeTransactionRunner } from '../../support/fakes/FakeTransactionRunner';
 import { InMemoryMovieRepository } from '../../support/fakes/InMemoryMovieRepository';
+import { InMemoryReviewRepository } from '../../support/fakes/InMemoryReviewRepository';
+import { InMemoryUserRepository } from '../../support/fakes/InMemoryUserRepository';
 
 const unknownId = new Types.ObjectId().toString();
 const admin: User = {
@@ -23,11 +26,15 @@ const input = createMovieSchema.parse({
 
 describe('MovieService', () => {
   let movies: InMemoryMovieRepository;
+  let reviews: InMemoryReviewRepository;
+  let transactions: FakeTransactionRunner;
   let service: MovieService;
 
   beforeEach(() => {
     movies = new InMemoryMovieRepository();
-    service = new MovieService(movies);
+    reviews = new InMemoryReviewRepository(new InMemoryUserRepository());
+    transactions = new FakeTransactionRunner();
+    service = new MovieService(movies, reviews, transactions);
   });
 
   it('records the admin who created a movie', async () => {
@@ -62,10 +69,18 @@ describe('MovieService', () => {
       });
     });
 
-    it('deletes a movie', async () => {
+    it('deletes a movie with only its own reviews, in one transaction', async () => {
+      const inception = await service.create(admin, { ...input, title: 'Inception' });
+      const review = { authorId: admin.id, rating: 8, text: null };
+      const deleted = await reviews.create({ ...review, movieId: matrix.id });
+      const kept = await reviews.create({ ...review, movieId: inception.id });
+
       await service.delete(matrix.id);
 
       await expect(service.getById(matrix.id)).rejects.toThrow(NotFoundError);
+      await expect(reviews.findById(deleted.id)).resolves.toBeNull();
+      await expect(reviews.findById(kept.id)).resolves.toEqual(kept);
+      expect(transactions.runs).toBe(1);
     });
   });
 
