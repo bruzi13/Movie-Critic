@@ -10,7 +10,10 @@ export class App {
 
   readonly handler: Express = express();
 
-  constructor(modules: readonly RouteModule[], errorHandler: ErrorHandler) {
+  constructor(
+    readonly modules: readonly RouteModule[],
+    errorHandler: ErrorHandler,
+  ) {
     this.handler.use(helmet(), cors(), express.json({ limit: '100kb' }));
     for (const { path, router } of modules) this.handler.use(`${App.apiPrefix}${path}`, router);
     this.handler.use((req) => {

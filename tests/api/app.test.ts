@@ -7,6 +7,7 @@ import { HealthModule } from '../../src/modules/health/HealthModule';
 
 const failingModule = {
   path: '/failing',
+  docs: [],
   router: Router()
     .get('/not-found', () => {
       throw new NotFoundError('Movie');

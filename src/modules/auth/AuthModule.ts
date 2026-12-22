@@ -4,6 +4,7 @@ import { TooManyRequestsError } from '../../core/errors/AppError';
 import type { RouteModule } from '../../core/http/RouteModule';
 import type { Authenticator } from '../../core/middlewares/Authenticator';
 import { RequestValidator } from '../../core/middlewares/RequestValidator';
+import { authDocs } from './auth.docs';
 import { loginSchema, registerSchema } from './auth.schemas';
 import type { AuthController } from './AuthController';
 
@@ -12,6 +13,7 @@ export class AuthModule implements RouteModule {
 
   readonly path = '/auth';
   readonly router = Router();
+  readonly docs = authDocs;
 
   constructor(controller: AuthController, authenticator: Authenticator, requestsPerWindow: number) {
     this.router
