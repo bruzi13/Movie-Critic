@@ -1,13 +1,18 @@
 import { Types } from 'mongoose';
 import type { Page } from '../../../src/core/pagination/Pagination';
 import type { Movie, MovieRating, NewMovie } from '../../../src/modules/movies/Movie';
-import type { MovieChanges, MovieSearch } from '../../../src/modules/movies/movie.schemas';
+import type { MovieChanges, MovieSearch, TopMoviesQuery } from '../../../src/modules/movies/movie.schemas';
 import type { MovieRepository } from '../../../src/modules/movies/MovieRepository';
 import type { UserReader } from '../../../src/modules/users/UserRepository';
 
 export class InMemoryMovieRepository implements MovieRepository {
   private readonly records = new Map<string, Movie>();
   private readonly creators = new Map<string, string>();
+
+  readonly topRated = jest.fn(({ limit, minReviews }: TopMoviesQuery): Promise<readonly Movie[]> => {
+    const movies = [...this.records.values()].filter(({ reviewCount }) => reviewCount >= minReviews);
+    return Promise.resolve(movies.slice(0, limit));
+  });
 
   constructor(private readonly users: UserReader) {}
 

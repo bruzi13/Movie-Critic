@@ -157,6 +157,22 @@ describe('MongoMovieRepository', () => {
     await expect(movies.delete(created.id)).resolves.toBe(false);
   });
 
+  it('ranks movies by average, then by review count, ignoring those with too few reviews', async () => {
+    const rated = async (title: string, averageRating: number, reviewCount: number) =>
+      movies.updateRating((await movies.create(movie({ title }))).id, { averageRating, reviewCount });
+    await movies.create(movie({ title: 'Unrated' }));
+    await rated('Few reviews', 10, 2);
+    await rated('Popular', 8.5, 9);
+    await rated('Less popular', 8.5, 3);
+    await rated('Best', 9.1, 3);
+
+    const titles = async (limit: number) =>
+      (await movies.topRated({ limit, minReviews: 3 })).map(({ title }) => title);
+
+    await expect(titles(10)).resolves.toEqual(['Best', 'Popular', 'Less popular']);
+    await expect(titles(2)).resolves.toEqual(['Best', 'Popular']);
+  });
+
   describe('search', () => {
     beforeEach(async () => {
       const matrix = await movies.create(movie());

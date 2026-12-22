@@ -243,6 +243,37 @@ describe('Reviews API', () => {
     });
   });
 
+  describe('GET /api/v1/movies/top', () => {
+    const top = (query = '') => app.http.get(`/api/v1/movies/top${query}`);
+
+    it('is public and lists only movies with at least 3 reviews by default', async () => {
+      await review(neo, 7);
+      await review(trinity, 8);
+      const before = await top();
+      await review(admin, 8);
+      const after = await top();
+
+      expect(before.status).toBe(200);
+      expect(before.body).toEqual({ data: [] });
+      expect(after.body).toMatchObject({
+        data: [{ title: 'The Matrix', averageRating: 7.7, reviewCount: 3 }],
+      });
+    });
+
+    it('accepts a custom minimum of reviews', async () => {
+      await review(neo);
+
+      expect((await top('?minReviews=1&limit=5')).body).toMatchObject({ data: [{ id: matrix.id }] });
+    });
+
+    it.each(['limit=0', 'limit=101', 'minReviews=0', 'minReviews=abc'])(
+      'rejects an invalid query: %s',
+      async (query) => {
+        expect((await top(`?${query}`)).status).toBe(400);
+      },
+    );
+  });
+
   it('deletes the reviews of a deleted user and updates the movie rating', async () => {
     const { id } = await review(neo, 2);
     await review(trinity, 9);

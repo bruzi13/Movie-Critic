@@ -1,6 +1,6 @@
 import type { Page } from '../../core/pagination/Pagination';
 import type { Movie, MovieRating, NewMovie } from './Movie';
-import type { MovieChanges, MovieSearch } from './movie.schemas';
+import type { MovieChanges, MovieSearch, TopMoviesQuery } from './movie.schemas';
 
 export interface MovieReader {
   exists(id: string): Promise<boolean>;
@@ -18,6 +18,7 @@ export interface MovieRepository extends MovieReader, MovieRatingWriter, MovieCr
   create(movie: NewMovie): Promise<Movie>;
   findById(id: string): Promise<Movie | null>;
   search(query: MovieSearch): Promise<Page<Movie>>;
+  topRated(query: TopMoviesQuery): Promise<readonly Movie[]>;
   update(id: string, changes: MovieChanges): Promise<Movie | null>;
   delete(id: string): Promise<boolean>;
 }

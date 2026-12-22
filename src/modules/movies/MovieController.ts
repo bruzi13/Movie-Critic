@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { BaseController } from '../../core/http/BaseController';
 import type { IdParams } from '../../core/validation/idParams';
-import type { MovieChanges, MovieInput, MovieSearch } from './movie.schemas';
+import type { MovieChanges, MovieInput, MovieSearch, TopMoviesQuery } from './movie.schemas';
 import type { MovieService } from './MovieService';
 
 export class MovieController extends BaseController {
@@ -12,6 +12,10 @@ export class MovieController extends BaseController {
   readonly search: RequestHandler = async (req, res) => {
     const query = req.query as unknown as MovieSearch;
     this.paginated(res, await this.movies.search(query), query);
+  };
+
+  readonly topRated: RequestHandler = async (req, res) => {
+    this.ok(res, await this.movies.topRated(req.query as unknown as TopMoviesQuery));
   };
 
   readonly getById: RequestHandler<IdParams> = async (req, res) => {

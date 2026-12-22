@@ -4,7 +4,7 @@ import type { Authenticator } from '../../core/middlewares/Authenticator';
 import { RequestValidator } from '../../core/middlewares/RequestValidator';
 import { idParamsSchema } from '../../core/validation/idParams';
 import { movieDocs } from './movie.docs';
-import { createMovieSchema, movieSearchSchema, updateMovieSchema } from './movie.schemas';
+import { createMovieSchema, movieSearchSchema, topMoviesSchema, updateMovieSchema } from './movie.schemas';
 import type { MovieController } from './MovieController';
 
 export class MoviesModule implements RouteModule {
@@ -18,6 +18,7 @@ export class MoviesModule implements RouteModule {
 
     this.router
       .get('/', new RequestValidator({ query: movieSearchSchema }).handle, controller.search)
+      .get('/top', new RequestValidator({ query: topMoviesSchema }).handle, controller.topRated)
       .get('/:id', validId, controller.getById)
       .post('/', ...admin, new RequestValidator({ body: createMovieSchema }).handle, controller.create)
       .patch(

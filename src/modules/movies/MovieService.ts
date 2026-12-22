@@ -4,7 +4,7 @@ import type { Page } from '../../core/pagination/Pagination';
 import type { MovieReviewRemover } from '../reviews/ReviewRepository';
 import type { User } from '../users/User';
 import type { Movie } from './Movie';
-import type { MovieChanges, MovieInput, MovieSearch } from './movie.schemas';
+import type { MovieChanges, MovieInput, MovieSearch, TopMoviesQuery } from './movie.schemas';
 import type { MovieRepository } from './MovieRepository';
 
 export class MovieService {
@@ -16,6 +16,10 @@ export class MovieService {
 
   search(query: MovieSearch): Promise<Page<Movie>> {
     return this.movies.search(query);
+  }
+
+  topRated(query: TopMoviesQuery): Promise<readonly Movie[]> {
+    return this.movies.topRated(query);
   }
 
   async getById(id: string): Promise<Movie> {

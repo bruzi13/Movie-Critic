@@ -47,6 +47,14 @@ describe('MovieService', () => {
     expect(movies.search).toHaveBeenCalledWith(query);
   });
 
+  it('passes the top rated query to the repository', async () => {
+    const query = { limit: 5, minReviews: 2 };
+
+    await service.topRated(query);
+
+    expect(movies.topRated).toHaveBeenCalledWith(query);
+  });
+
   describe('with an existing movie', () => {
     let matrix: Movie;
 

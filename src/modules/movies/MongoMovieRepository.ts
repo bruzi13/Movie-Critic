@@ -4,7 +4,7 @@ import { MongoRepository } from '../../core/database/MongoRepository';
 import type { Page } from '../../core/pagination/Pagination';
 import { defaultSortOrder, type Movie, type MovieRating, type MovieSortField, type NewMovie } from './Movie';
 import { type CreditedMovieRecord, type MovieRecord, movieSchema } from './movie.model';
-import type { MovieChanges, MovieSearch } from './movie.schemas';
+import type { MovieChanges, MovieSearch, TopMoviesQuery } from './movie.schemas';
 import type { MovieRepository } from './MovieRepository';
 
 export class MongoMovieRepository extends MongoRepository implements MovieRepository {
@@ -73,6 +73,16 @@ export class MongoMovieRepository extends MongoRepository implements MovieReposi
       this.model.countDocuments(filter),
     ]);
     return { items: records.map((record) => this.toMovie(record)), total };
+  }
+
+  async topRated({ limit, minReviews }: TopMoviesQuery): Promise<readonly Movie[]> {
+    const records = await this.model
+      .find({ reviewCount: { $gte: minReviews } })
+      .sort({ averageRating: -1, reviewCount: -1, _id: -1 })
+      .limit(limit)
+      .populate('createdBy', 'username')
+      .lean<CreditedMovieRecord[]>();
+    return records.map((record) => this.toMovie(record));
   }
 
   async update(id: string, changes: MovieChanges): Promise<Movie | null> {

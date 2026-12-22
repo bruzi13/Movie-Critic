@@ -10,7 +10,7 @@ import {
 } from '../../core/docs/apiResponses';
 import { idParamsSchema } from '../../core/validation/idParams';
 import { genres } from './Movie';
-import { createMovieSchema, movieSearchSchema, updateMovieSchema } from './movie.schemas';
+import { createMovieSchema, movieSearchSchema, topMoviesSchema, updateMovieSchema } from './movie.schemas';
 
 const movieResponseSchema = z
   .object({
@@ -45,6 +45,18 @@ export const movieDocs: readonly RouteConfig[] = [
     summary: 'Search, filter, sort and page through movies',
     request: { query: movieSearchSchema },
     responses: { 200: paginatedResponse('Movies page', movieResponseSchema), ...errorResponses(400) },
+  },
+  {
+    method: 'get',
+    path: '/top',
+    tags,
+    summary: 'List the top rated movies',
+    description: 'Highest average first; ties go to the movie with more reviews.',
+    request: { query: topMoviesSchema },
+    responses: {
+      200: dataResponse('Top rated movies', z.array(movieResponseSchema)),
+      ...errorResponses(400),
+    },
   },
   {
     method: 'get',
