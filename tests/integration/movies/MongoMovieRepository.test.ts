@@ -109,6 +109,21 @@ describe('MongoMovieRepository', () => {
     });
   });
 
+  it('tells whether a movie exists', async () => {
+    const created = await movies.create(movie());
+
+    await expect(movies.exists(created.id)).resolves.toBe(true);
+    await expect(movies.exists(unknownId)).resolves.toBe(false);
+  });
+
+  it('stores the rating computed from reviews', async () => {
+    const created = await movies.create(movie());
+
+    await movies.updateRating(created.id, { averageRating: 7.7, reviewCount: 3 });
+
+    await expect(movies.findById(created.id)).resolves.toMatchObject({ averageRating: 7.7, reviewCount: 3 });
+  });
+
   it('deletes a movie once', async () => {
     const created = await movies.create(movie());
 

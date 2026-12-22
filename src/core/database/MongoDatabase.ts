@@ -1,7 +1,10 @@
 import mongoose, { type Connection } from 'mongoose';
 import type { HealthIndicator } from '../../modules/health/HealthModule';
+import type { TransactionRunner } from './TransactionRunner';
 
-export class MongoDatabase implements HealthIndicator {
+mongoose.set('transactionAsyncLocalStorage', true);
+
+export class MongoDatabase implements HealthIndicator, TransactionRunner {
   readonly connection: Connection = mongoose.createConnection();
 
   constructor(private readonly uri: string) {}
@@ -17,5 +20,9 @@ export class MongoDatabase implements HealthIndicator {
 
   isHealthy(): boolean {
     return this.connection.readyState === mongoose.ConnectionStates.connected;
+  }
+
+  run<T>(work: () => Promise<T>): Promise<T> {
+    return this.connection.transaction(work);
   }
 }
