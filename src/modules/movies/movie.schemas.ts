@@ -41,6 +41,12 @@ export const movieSearchSchema = paginationSchema.extend({
   order: z.enum(['asc', 'desc']).optional(),
 });
 
+export const topMoviesSchema = z.object({
+  limit: paginationSchema.shape.limit.unwrap().default(10),
+  minReviews: z.coerce.number().int().min(1).default(3),
+});
+
 export type MovieInput = z.infer<typeof createMovieSchema>;
 export type MovieChanges = z.infer<typeof updateMovieSchema>;
 export type MovieSearch = z.infer<typeof movieSearchSchema>;
+export type TopMoviesQuery = z.infer<typeof topMoviesSchema>;
