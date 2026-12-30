@@ -27,11 +27,13 @@ import { MongoUserRepository } from './modules/users/MongoUserRepository';
 import { UserController } from './modules/users/UserController';
 import { UserService } from './modules/users/UserService';
 import { UsersModule } from './modules/users/UsersModule';
+import { Seeder } from './scripts/Seeder';
 
 export class Container {
   readonly database: MongoDatabase;
   readonly app: App;
   readonly server: HttpServer;
+  readonly seeder: Seeder;
 
   constructor(config: Config, logger: Logger = console) {
     this.database = new MongoDatabase(config.get('MONGO_URI'));
@@ -42,6 +44,15 @@ export class Container {
     const tokens = new JwtTokenService(config.get('JWT_SECRET'), config.get('JWT_TTL_SECONDS'));
     const hasher = new BcryptPasswordHasher(config.get('BCRYPT_ROUNDS'));
     const authenticator = new Authenticator(tokens, users);
+    const movieService = new MovieService(movies, reviews, this.database);
+    const reviewService = new ReviewService(
+      reviews,
+      movies,
+      users,
+      ratings,
+      new OwnershipPolicy(),
+      this.database,
+    );
 
     const modules = [
       new HealthModule(this.database),
@@ -54,13 +65,8 @@ export class Container {
         new UserController(new UserService(users, movies, reviews, ratings, this.database)),
         authenticator,
       ),
-      new MoviesModule(new MovieController(new MovieService(movies, reviews, this.database)), authenticator),
-      new ReviewsModule(
-        new ReviewController(
-          new ReviewService(reviews, movies, users, ratings, new OwnershipPolicy(), this.database),
-        ),
-        authenticator,
-      ),
+      new MoviesModule(new MovieController(movieService), authenticator),
+      new ReviewsModule(new ReviewController(reviewService), authenticator),
     ];
 
     this.app = new App(
@@ -68,5 +74,6 @@ export class Container {
       new ErrorHandler(logger),
     );
     this.server = new HttpServer(this.app, this.database, config.get('PORT'), logger);
+    this.seeder = new Seeder(users, hasher, movieService, reviewService, this.database);
   }
 }

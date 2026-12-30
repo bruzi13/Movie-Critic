@@ -3,6 +3,7 @@ import request from 'supertest';
 import { Config } from '../../src/config/Config';
 import { Container } from '../../src/container';
 import type { User, UserRole } from '../../src/modules/users/User';
+import type { Seeder } from '../../src/scripts/Seeder';
 import { InMemoryMongo } from './InMemoryMongo';
 
 export interface Session {
@@ -36,6 +37,10 @@ export class TestApp {
 
   get http() {
     return request(this.running.app.handler);
+  }
+
+  get seeder(): Seeder {
+    return this.running.seeder;
   }
 
   async signUp(username: string, role: UserRole = 'user'): Promise<Session> {
